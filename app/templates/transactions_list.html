@@ -1,0 +1,420 @@
+{% extends "base.html" %}
+{% set title = "Lançamentos" %}
+{% block content %}
+
+<style>
+.finance-hero{
+  background:linear-gradient(135deg, rgba(207,122,106,.10), rgba(205,175,135,.10), rgba(109,146,204,.08));
+  border:1px solid rgba(183,150,127,.22);
+  border-radius:24px;
+  padding:20px;
+  box-shadow:0 14px 34px rgba(69,46,37,.06);
+}
+.finance-hero h2{font-size:1.1rem;font-weight:900;color:var(--coffee);margin:0 0 12px}
+.finance-soft-card{
+  background:linear-gradient(180deg, rgba(255,255,255,.98), rgba(249,244,239,.96));
+  border:1px solid rgba(183,150,127,.18);
+  border-radius:22px;
+  box-shadow:0 10px 28px rgba(69,46,37,.05);
+}
+.metric-chip{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:8px 12px;border-radius:999px;
+  background:#fff;border:1px solid var(--line);font-weight:800;color:var(--coffee);font-size:.9rem;
+}
+.metric-number{font-size:2rem;font-weight:900;line-height:1;color:var(--coffee)}
+.metric-caption{font-size:.86rem;color:#8c7a6f}
+.progress-soft{height:12px;background:#f0e7df;border-radius:999px;overflow:hidden}
+.progress-soft > span{display:block;height:100%;border-radius:999px}
+.bar-rose{background:linear-gradient(90deg,#d98989,#c86f75)}
+.bar-gold{background:linear-gradient(90deg,#d5b37a,#b98b43)}
+.bar-blue{background:linear-gradient(90deg,#85a9d8,#5f83bb)}
+.bar-green{background:linear-gradient(90deg,#77c3a3,#4da47f)}
+.mix-item{padding:12px 14px;border-radius:16px;background:#fff;border:1px solid rgba(183,150,127,.18)}
+.mix-item .pct{font-size:1.1rem;font-weight:900;color:var(--coffee)}
+.finance-mini-kpi{
+  border-radius:20px;
+  padding:18px;
+  border:1px solid rgba(183,150,127,.18);
+  background:linear-gradient(180deg,#fff,#fbf7f3);
+  height:100%;
+}
+.finance-mini-kpi .label{font-size:.78rem;text-transform:uppercase;letter-spacing:.10em;font-weight:900;color:#9a7c69}
+.finance-mini-kpi .value{font-size:1.8rem;font-weight:900;color:var(--coffee);line-height:1.1}
+.finance-mini-kpi .sub{font-size:.9rem;color:#8b776c}
+@media (max-width: 768px){
+  .finance-hero{padding:16px}
+  .metric-number{font-size:1.55rem}
+  .finance-mini-kpi .value{font-size:1.5rem}
+}
+</style>
+
+<style>
+/* V54 - gráfico financeiro mais claro */
+.month-chart-premium{display:grid;gap:12px}
+.month-chart-card{
+  display:grid;grid-template-columns:64px 1fr 136px;gap:14px;align-items:center;
+  padding:12px 14px;border:1px solid rgba(183,150,127,.16);border-radius:18px;
+  background:linear-gradient(180deg,#fff,#fffaf5);
+}
+.month-chart-month{font-weight:950;color:var(--coffee);font-size:.96rem}
+.month-chart-bars{display:grid;gap:8px;min-width:0}
+.month-line{display:grid;grid-template-columns:68px 1fr 88px;gap:10px;align-items:center}
+.month-line-label{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;font-weight:900;color:#9b7d69}
+.month-line-value{font-size:.82rem;font-weight:900;color:var(--coffee);text-align:right;white-space:nowrap}
+.chart-bar.clean{height:12px;background:#f1e7dc}
+.chart-result-box{
+  text-align:right;border-left:1px solid var(--line);padding-left:12px;
+}
+.chart-result-box .result-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.10em;font-weight:900;color:#9b7d69}
+.chart-result-box .result-value{font-size:1rem;font-weight:950;color:var(--coffee);white-space:nowrap}
+.legend-dot{display:inline-block;width:10px;height:10px;border-radius:999px;margin-right:6px;vertical-align:-1px}
+.dot-income{background:#2d966e}.dot-expense{background:#bd5d65}
+@media(max-width:720px){
+  .month-chart-card{grid-template-columns:1fr;gap:8px}
+  .chart-result-box{text-align:left;border-left:0;border-top:1px solid var(--line);padding-left:0;padding-top:8px}
+  .month-line{grid-template-columns:64px 1fr 78px}
+}
+</style>
+
+
+<style>
+/* V53 - Financeiro Premium */
+.finance-command-bar{
+  display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  background:rgba(255,255,255,.72);border:1px solid var(--line);border-radius:18px;padding:10px 12px;margin-bottom:14px;
+}
+.finance-command-bar .btn{padding:.46rem .74rem}
+.finance-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.finance-kpi-premium{
+  position:relative;overflow:hidden;min-height:132px;border-radius:24px;border:1px solid rgba(183,150,127,.18);
+  background:linear-gradient(145deg,#fff 0%,#fbf4ed 100%);box-shadow:0 16px 34px rgba(69,46,37,.06);padding:18px;
+}
+.finance-kpi-premium:after{
+  content:"";position:absolute;right:-34px;top:-34px;width:110px;height:110px;border-radius:999px;
+  background:radial-gradient(circle,rgba(196,123,90,.16),transparent 68%);
+}
+.finance-kpi-premium .tag{font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;font-weight:900;color:#9b7d69}
+.finance-kpi-premium .value{font-size:1.78rem;font-weight:950;letter-spacing:-.05em;color:var(--coffee);margin-top:6px}
+.finance-kpi-premium .hint{color:#8b776c;font-size:.86rem}
+.delta-pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:5px 9px;font-size:.78rem;font-weight:900;background:#fff;border:1px solid var(--line);margin-top:10px}
+.delta-good{color:#2c7a59}.delta-bad{color:#b44f57}
+.chart-card{border-radius:24px;border:1px solid rgba(183,150,127,.18);background:linear-gradient(180deg,#fff,#fcf7f2);box-shadow:0 14px 34px rgba(69,46,37,.055);padding:18px;height:100%}
+.chart-row{display:grid;grid-template-columns:54px 1fr 86px;gap:10px;align-items:center;margin:11px 0}
+.chart-label{font-weight:900;color:var(--coffee);font-size:.82rem}
+.chart-bars{display:flex;flex-direction:column;gap:5px}
+.chart-bar{height:10px;border-radius:999px;background:#f1e7dc;overflow:hidden}
+.chart-bar span{display:block;height:100%;border-radius:999px}
+.chart-income{background:linear-gradient(90deg,#6fc59b,#2d966e)}
+.chart-expense{background:linear-gradient(90deg,#de9a9a,#bd5d65)}
+.chart-result{font-size:.78rem;color:#8b776c;text-align:right;font-weight:800}
+.finance-table-card{border-radius:24px!important;overflow:hidden}
+.finance-table-title{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid var(--line);background:#fffdfa}
+.payment-ranking{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.payment-ranking .mix-item{min-height:116px}
+@media(max-width:1100px){.finance-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.payment-ranking{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.finance-kpi-grid,.payment-ranking{grid-template-columns:1fr}.chart-row{grid-template-columns:46px 1fr}.chart-result{grid-column:2;text-align:left}.finance-command-bar{align-items:stretch}.finance-command-bar .d-flex{width:100%}.finance-command-bar .btn{flex:1}}
+</style>
+
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <div class="eyebrow mb-1">Painel financeiro premium</div><h1 class="page-title mb-1" style="font-size:2.35rem">Financeiro</h1>
+    <div class="page-subtitle">Visão de caixa, cobranças, pendências, percentuais e comparação mensal.</div>
+  </div>
+</div>
+
+<div class="finance-command-bar">
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary" href="{{ url_for('finance.transactions') }}">Mês atual</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('finance.transactions', period='all') }}">Ver tudo</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('finance.reports') }}">Relatórios</a>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary" href="{{ url_for('finance.export_excel') }}">Excel</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('finance.export_pdf') }}">PDF</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('finance.transaction_new', kind='expense') }}">Nova saída</a>
+    <a class="btn btn-brand" href="{{ url_for('finance.transaction_new', kind='income') }}">Nova entrada</a>
+  </div>
+</div>
+
+<div class="alert alert-info border mb-3">
+  <b>Resumo financeiro em regime de caixa:</b> esta tela abre no mês atual.
+  <span class="d-block">Período exibido: <b>{{ totals.period_label or 'Período selecionado' }}</b></span>
+  O card <b>Recebido</b> soma somente pagamentos que realmente caíram no período.
+  Orçamento e plano aprovado não entram aqui enquanto não virar cobrança/pagamento.
+</div>
+
+<form class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2">
+        <label class="form-label">Tipo</label>
+        <select class="form-select" name="kind">
+          <option value="">Todos</option>
+          <option value="income" {% if filters.kind=="income" %}selected{% endif %}>Entradas</option>
+          <option value="expense" {% if filters.kind=="expense" %}selected{% endif %}>Saídas</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Status</label>
+        <select class="form-select" name="status">
+          <option value="">Todos</option>
+          <option value="paid" {% if filters.status=="paid" %}selected{% endif %}>Pagos</option>
+          <option value="pending" {% if filters.status=="pending" %}selected{% endif %}>Pendentes</option>
+          <option value="overdue" {% if filters.status=="overdue" %}selected{% endif %}>Vencidos</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Pagamento</label>
+        <select class="form-select" name="payment_method">
+          <option value="">Todos</option>
+          {% for k,label in pm %}<option value="{{ k }}" {% if filters.payment_method==k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2"><label class="form-label">De</label><input class="form-control" type="date" name="from" value="{{ filters.date_from }}"></div>
+      <div class="col-md-2"><label class="form-label">Até</label><input class="form-control" type="date" name="to" value="{{ filters.date_to }}"></div>
+      <div class="col-md-2">
+        <label class="form-label">Paciente</label>
+        <select class="form-select" name="patient_id"><option value="">Todos</option>{% for p in patients %}<option value="{{ p.id }}" {% if filters.patient_id|int == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Categoria</label>
+        <select class="form-select" name="category_id"><option value="">Todas</option>{% for c in categories %}<option value="{{ c.id }}" {% if filters.category_id|int == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Profissional</label>
+        <select class="form-select" name="provider_id"><option value="">Todos</option>{% for p in providers %}<option value="{{ p.id }}" {% if filters.provider_id|int == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-4"><label class="form-label">Busca</label><input class="form-control" name="q" placeholder="Descrição..." value="{{ filters.q }}"></div>
+      <div class="col-md-2"><button class="btn btn-outline-secondary w-100">Filtrar</button></div>
+      <div class="col-md-2"><a class="btn btn-light w-100" href="{{ url_for('finance.transactions') }}">Limpar</a></div>
+    </div>
+  </div>
+</form>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+  <div class="text-muted small">Período do resumo: <b>{{ totals.period_label }}</b></div>
+  {% if filters.period == 'all' and not filters.date_from and not filters.date_to %}<span class="badge text-bg-light">Filtro geral</span>{% else %}<span class="badge text-bg-light">Filtro mensal</span>{% endif %}
+</div>
+
+
+<div class="finance-kpi-grid">
+  <div class="finance-kpi-premium">
+    <div class="tag">Recebido no período</div>
+    <div class="value">R$ {{ totals.paid_income }}</div>
+    <div class="hint">Somente o que caiu de verdade.</div>
+    <span class="delta-pill {% if analytics.received_delta >= 0 %}delta-good{% else %}delta-bad{% endif %}">
+      {% if analytics.received_delta >= 0 %}+{% endif %}{{ analytics.received_delta }}% vs período anterior
+    </span>
+  </div>
+  <div class="finance-kpi-premium">
+    <div class="tag">A receber</div>
+    <div class="value">R$ {{ totals.pending }}</div>
+    <div class="hint">Cobranças pendentes pelo vencimento.</div>
+    <span class="delta-pill {% if analytics.pending_delta <= 0 %}delta-good{% else %}delta-bad{% endif %}">
+      {% if analytics.pending_delta >= 0 %}+{% endif %}{{ analytics.pending_delta }}% vs anterior
+    </span>
+  </div>
+  <div class="finance-kpi-premium">
+    <div class="tag">Resultado</div>
+    <div class="value">R$ {{ totals.result }}</div>
+    <div class="hint">{% if analytics.result_positive %}Período positivo{% else %}Saídas maiores que entradas{% endif %}</div>
+    <span class="delta-pill {% if analytics.result_delta >= 0 %}delta-good{% else %}delta-bad{% endif %}">
+      {% if analytics.result_delta >= 0 %}+{% endif %}{{ analytics.result_delta }}% vs anterior
+    </span>
+  </div>
+  <div class="finance-kpi-premium">
+    <div class="tag">Vencidos</div>
+    <div class="value">R$ {{ totals.overdue }}</div>
+    <div class="hint">Valores que precisam de cobrança.</div>
+    <span class="delta-pill delta-bad">{{ analytics.overdue_rate }}% do previsto</span>
+  </div>
+</div>
+
+<div class="finance-hero mb-3">
+  <div class="row g-3 align-items-stretch">
+    <div class="col-lg-5">
+      <h2>Saúde financeira do período</h2>
+      <div class="metric-number mb-2">{{ analytics.collection_rate }}%</div>
+      <div class="metric-caption mb-3">
+        taxa de recebimento sobre o total previsto. Orçamento e plano aprovado continuam fora do financeiro até virar cobrança/pagamento.
+      </div>
+      <div class="progress-soft mb-3"><span class="bar-green" style="width: {{ analytics.collection_width }}%"></span></div>
+      <div class="d-flex gap-2 flex-wrap">
+        <span class="metric-chip">Previsto: <b>R$ {{ totals.income }}</b></span>
+        <span class="metric-chip">Saídas pagas: <b>R$ {{ totals.paid_expense }}</b></span>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="finance-soft-card p-3 h-100">
+            <div class="eyebrow" style="font-size:.72rem">Recebido</div>
+            <div class="metric-number" style="font-size:1.55rem">{{ analytics.collection_rate }}%</div>
+            <div class="progress-soft my-2"><span class="bar-green" style="width: {{ analytics.collection_width }}%"></span></div>
+            <div class="metric-caption">entrou no caixa</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="finance-soft-card p-3 h-100">
+            <div class="eyebrow" style="font-size:.72rem">Pendente</div>
+            <div class="metric-number" style="font-size:1.55rem">{{ analytics.pending_rate }}%</div>
+            <div class="progress-soft my-2"><span class="bar-gold" style="width: {{ analytics.pending_width }}%"></span></div>
+            <div class="metric-caption">falta receber</div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="finance-soft-card p-3 h-100">
+            <div class="eyebrow" style="font-size:.72rem">Saídas</div>
+            <div class="metric-number" style="font-size:1.55rem">{{ analytics.expense_rate }}%</div>
+            <div class="progress-soft my-2"><span class="bar-blue" style="width: {{ analytics.expense_width }}%"></span></div>
+            <div class="metric-caption">sobre recebido</div>
+          </div>
+        </div>
+      </div>
+      <div class="alert alert-light border mt-3 mb-0">
+        <b>Comparativo:</b> referência contra {{ analytics.prev_period_label }}.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="chart-card">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div>
+          <div class="eyebrow mb-1">Últimos 6 meses</div>
+          <h6 class="mb-0 fw-bold">Entradas, saídas e resultado</h6>
+        </div>
+        <span class="badge text-bg-light">regime de caixa</span>
+      </div>
+      <div class="month-chart-premium">
+        {% for m in month_chart %}
+        <div class="month-chart-card">
+          <div class="month-chart-month">{{ m.label }}</div>
+          <div class="month-chart-bars">
+            <div class="month-line">
+              <div class="month-line-label">Entrada</div>
+              <div class="chart-bar clean" title="Entradas R$ {{ m.income }}"><span class="chart-income" style="width: {{ m.income_width }}%"></span></div>
+              <div class="month-line-value">R$ {{ m.income }}</div>
+            </div>
+            <div class="month-line">
+              <div class="month-line-label">Saída</div>
+              <div class="chart-bar clean" title="Saídas R$ {{ m.expense }}"><span class="chart-expense" style="width: {{ m.expense_width }}%"></span></div>
+              <div class="month-line-value">R$ {{ m.expense }}</div>
+            </div>
+          </div>
+          <div class="chart-result-box">
+            <div class="result-label">Resultado</div>
+            <div class="result-value {% if m.result_positive %}text-success{% else %}text-danger{% endif %}">R$ {{ m.result }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="d-flex gap-3 small text-muted mt-3 flex-wrap">
+        <span><i class="legend-dot dot-income"></i>Entradas recebidas</span>
+        <span><i class="legend-dot dot-expense"></i>Saídas pagas</span>
+        <span>Resultado separado por mês</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="chart-card">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div>
+          <div class="eyebrow mb-1">Formas de pagamento</div>
+          <h6 class="mb-0 fw-bold">Ranking do recebido</h6>
+        </div>
+        <span class="badge text-bg-light">top formas</span>
+      </div>
+      {% if payment_mix %}
+        <div class="vstack gap-2">
+          {% for item in payment_mix[:5] %}
+          <div class="mix-item">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="fw-bold">{{ item.label }}</div>
+              <div class="pct">{{ item.pct }}%</div>
+            </div>
+            <div class="progress-soft mb-2"><span class="bar-green" style="width: {{ item.width }}%"></span></div>
+            <div class="metric-caption">R$ {{ item.value }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-muted py-4">Nenhum pagamento recebido nesse período.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 finance-table-card">
+  <div class="finance-table-title">
+    <div>
+      <div class="eyebrow mb-1">Lançamentos</div>
+      <h6 class="mb-0 fw-bold">Movimentações do período</h6>
+    </div>
+    <span class="badge text-bg-light">{{ rows|length }} registro(s)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th>Data/Venc.</th><th>Tipo</th><th>Status</th><th>Paciente</th><th>Profissional</th><th>Descrição</th><th>Parc.</th><th class="text-end">Final</th><th class="text-end">Pago</th><th class="text-end">Saldo</th><th style="width: 430px"></th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><div>{{ r.date }}</div>{% if r.due_date %}<div class="small text-muted">Venc. {{ r.due_date }}</div>{% endif %}</td>
+          <td>{% if r.kind=="income" %}<span class="badge bg-success-subtle text-success">Entrada</span>{% else %}<span class="badge bg-danger-subtle text-danger">Saída</span>{% endif %}</td>
+          <td>{% if r.status=="paid" %}<span class="badge bg-success">Pago</span>{% elif (r.due_date or r.date) < today %}<span class="badge bg-danger">Vencido</span>{% else %}<span class="badge bg-warning text-dark">Pendente</span>{% endif %}</td>
+          <td>{{ r.patient_name or "—" }}</td>
+          <td>{{ r.provider_name or "—" }}</td>
+          <td><div>{{ r.description or "" }}</div><div class="small text-muted">{{ r.category_name or "—" }} · {{ pm_labels.get(r.payment_method, r.payment_method) }}{% if r.discount_cents %} · Desc. R$ {{ cents_to_brl(r.discount_cents) }}{% endif %}</div>{% if r.plan_item_id is defined and r.plan_item_id==0 %}<div class="small"><span class="badge bg-info-subtle text-info">Plano completo</span> Tratamento completo do paciente</div>{% elif r.plan_item_name is defined and r.plan_item_name %}<div class="small"><span class="badge bg-info-subtle text-info">Vinculado</span> {{ r.plan_item_name }}</div>{% endif %}</td>
+          <td>{{ r.installment_number }}/{{ r.installments_total }}</td>
+          <td class="text-end">R$ {{ cents_to_brl(r.final_amount_cents or r.amount_cents) }}</td>
+          <td class="text-end">R$ {{ cents_to_brl(r.paid_amount_cents or 0) }}</td>
+          <td class="text-end"><b>R$ {{ cents_to_brl(r.balance_cents or 0) }}</b></td>
+          <td class="text-end">
+            <div class="d-flex gap-1 flex-wrap justify-content-end finance-actions">
+              {% if r.status=="pending" %}
+                <form method="post" action="{{ url_for('finance.transaction_settle', tid=r.id) }}" class="d-inline-flex gap-1 align-items-center" onsubmit="return confirm('Marcar este lançamento como pago?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="date" value="{{ today }}">
+                  <select class="form-select form-select-sm w-auto" name="payment_method" title="Forma de pagamento">
+                    <option value="pix">Pix</option>
+                    <option value="cash">Dinheiro</option>
+                    <option value="card_credit">Crédito</option>
+                    <option value="card_debit">Débito</option>
+                    <option value="transfer">Transf.</option>
+                    <option value="other">Outro</option>
+                  </select>
+                  <button class="btn btn-sm btn-success">Marcar pago</button>
+                </form>
+                <a class="btn btn-sm btn-outline-success" href="{{ url_for('finance.transaction_payments', tid=r.id) }}">Pagamento parcial</a>
+              {% else %}
+                <a class="btn btn-sm btn-outline-success" href="{{ url_for('finance.transaction_payments', tid=r.id) }}">Ver pagamentos</a>
+              {% endif %}
+
+              {% if r.kind=="income" and r.status=="pending" %}
+                {% if r.asaas_invoice_url is defined and r.asaas_invoice_url %}
+                  <a class="btn btn-sm btn-outline-success" target="_blank" href="{{ r.asaas_invoice_url }}">Link</a>
+                {% endif %}
+                <form method="post" action="{{ url_for('finance.transaction_asaas', tid=r.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="billing_type" value="BOLETO">
+                  <button class="btn btn-sm btn-outline-brand" title="Gerar boleto/cobrança pelo Asaas">Boleto</button>
+                </form>
+                <form method="post" action="{{ url_for('finance.transaction_asaas', tid=r.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="billing_type" value="PIX">
+                  <button class="btn btn-sm btn-outline-brand" title="Gerar Pix pelo Asaas">Pix</button>
+                </form>
+              {% endif %}
+
+              <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('finance.transaction_edit', tid=r.id) }}">Editar</a>
+              <form method="post" action="{{ url_for('finance.transaction_delete', tid=r.id) }}" class="d-inline" onsubmit="return confirm('Excluir lançamento?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Excluir</button></form>
+            </div>
+          </td>
+        </tr>
+        {% else %}<tr><td colspan="11" class="text-center text-muted py-4">Nenhum lançamento no filtro.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

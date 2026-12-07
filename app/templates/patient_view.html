@@ -1,0 +1,1182 @@
+{% extends "base.html" %}
+{% set title = patient.name %}
+
+{% block head_extra %}
+<style>
+  /* V39 - correção do salvar da ficha de evolução em celular/iPad */
+  @media (max-width: 1199px){
+    .evolution-form-card .card-body{
+      padding-bottom: 120px !important;
+    }
+    .evolution-save-wrap{
+      position: sticky;
+      bottom: 86px;
+      z-index: 12;
+      background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.94) 18%, #fff 40%);
+      padding-top: 12px;
+      margin-top: 2px;
+    }
+    .evolution-save-wrap .btn{
+      min-height: 52px;
+      box-shadow: 0 10px 26px rgba(68,45,38,.12);
+    }
+    .evolution-history-card{
+      margin-top: 12px;
+    }
+  }
+  @media (max-width: 575px){
+    .evolution-form-card .card-body{
+      padding-bottom: 132px !important;
+    }
+    .evolution-save-wrap{
+      bottom: 94px;
+    }
+  }
+</style>
+
+<style>
+  /* V55 - ações financeiras na ficha */
+  .patient-fin-actions .form-control-sm{min-height:32px!important}
+  @media(max-width:768px){
+    .patient-fin-actions{min-width:230px}
+  }
+</style>
+
+{% endblock %}
+
+{% block content %}
+{% set tabs = [
+  ('resumo','Resumo'), ('orcamentos','Orçamentos'), ('plano_ficha','Plano/Ficha'), ('evolucao','Evolução clínica'),
+  ('anamnese','Anamnese'), ('agenda','Agenda'), ('odontograma','Odontograma'),
+  ('fotos','Fotos'), ('retornos','Retornos/CRM'), ('documentos','Documentos'), ('timeline','Linha do tempo')
+] %}
+
+<div class="patient-hero card border-0 shadow-sm mb-3">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <div class="patient-avatar">{{ patient.name[0]|upper }}</div>
+        <div>
+          <h3 class="mb-1">{{ patient.name }}</h3>
+          <div class="text-muted small">
+            {{ patient.phone or 'Sem telefone' }}
+            {% if patient.email is defined and patient.email %} · {{ patient.email }}{% endif %}
+            {% if patient.cpf is defined and patient.cpf %} · CPF {{ patient.cpf }}{% endif %}
+          </div>
+          <div class="text-muted small">Nascimento: {{ patient.birth_date or '—' }}{% if patient.address is defined and patient.address %} · {{ patient.address }}{% endif %}</div>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        {% if patient.phone %}
+          <a class="btn btn-success" target="_blank" href="{{ phone_to_whatsapp(patient.phone, 'Olá, ' ~ patient.name ~ '! Aqui é da ' ~ CLINIC_NAME ~ '.') }}">WhatsApp</a>
+        {% endif %}
+        {% if wa_charge %}<a class="btn btn-outline-success" target="_blank" href="{{ wa_charge }}">Cobrar no WhatsApp</a>{% endif %}
+        <a class="btn btn-outline-secondary" href="{{ url_for('patients.list_patients') }}">Voltar</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('patients.edit_patient', pid=patient.id) }}">Editar</a> <form method="post" action="{{ url_for('patients.delete_patient', pid=patient.id) }}" class="d-inline" onsubmit="return confirm('Tem certeza que deseja excluir este paciente? A ficha clínica, plano, documentos, fotos e histórico clínico serão removidos. O financeiro será preservado, mas sem vínculo com o paciente.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger" type="submit">Excluir paciente</button></form>
+        {% if can_finance %}<a class="btn btn-brand" href="{{ url_for('finance.transaction_new', patient_id=patient.id, kind='income') }}">Nova cobrança</a>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card kpi border-0 shadow-sm"><div class="card-body"><div class="kpi-label">Plano aprovado</div><div class="kpi-value">R$ {{ plan_summary.total }}</div><div class="small text-muted">não entra no financeiro sozinho</div></div></div></div>
+  <div class="col-md-3"><div class="card kpi border-0 shadow-sm"><div class="card-body"><div class="kpi-label">Procedimentos pendentes</div><div class="kpi-value">R$ {{ plan_summary.pending }}</div><div class="small text-muted">parte clínica em aberto</div></div></div></div>
+  <div class="col-md-3"><div class="card kpi border-0 shadow-sm"><div class="card-body"><div class="kpi-label">Recebido lançado</div><div class="kpi-value text-success">R$ {{ plan_summary.received }}</div><div class="small text-muted">só o que foi cobrado/pago</div></div></div></div>
+  <div class="col-md-3"><div class="card kpi border-0 shadow-sm"><div class="card-body"><div class="kpi-label">Saldo previsto</div><div class="kpi-value {% if plan_summary.financial_balance != '0,00' %}text-danger{% endif %}">R$ {{ plan_summary.financial_balance }}</div><div class="small text-muted">não é entrada até cobrar</div></div></div></div>
+</div>
+
+<ul class="nav nav-pills flex-wrap gap-2 mb-3 premium-tabs">
+  {% for key,label in tabs %}
+  <li class="nav-item"><a class="nav-link {{ 'active' if tab==key else '' }}" href="{{ url_for('patients.view_patient', pid=patient.id, tab=key) }}">{{ label }}</a></li>
+  {% endfor %}
+</ul>
+
+{% if tab=='resumo' %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+      <h6 class="mb-3">Dados e observações</h6>
+      <div class="vstack gap-2 small">
+        <div><b>Telefone:</b> {{ patient.phone or '—' }}</div>
+        <div><b>E-mail:</b> {{ patient.email if patient.email is defined and patient.email else '—' }}</div>
+        <div><b>CPF:</b> {{ patient.cpf if patient.cpf is defined and patient.cpf else '—' }}</div>
+        <div><b>Endereço:</b> {{ patient.address if patient.address is defined and patient.address else '—' }}</div>
+      </div>
+      <hr>
+      <div class="text-muted">{{ patient.notes or 'Sem observações internas.' }}</div>
+    </div></div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0">Próximos/últimos agendamentos</h6>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('patients.view_patient', pid=patient.id, tab='agenda') }}">Abrir agenda</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead class="table-light"><tr><th>Data</th><th>Profissional</th><th>Status</th><th>Observação</th></tr></thead>
+          <tbody>
+          {% for a in appts[:5] %}
+            <tr><td>{{ sql_to_br(a.start_at) }}</td><td>{{ a.provider_name or '—' }}</td><td><span class="status-pill status-{{ a.status or 'agendada' }}">{{ a.status or 'agendada' }}</span></td><td>{{ a.note or '' }}</td></tr>
+          {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-3">Nenhum agendamento.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="mb-0">Últimos lançamentos</h6><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('finance.transactions', patient_id=patient.id) }}">Ver financeiro</a></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead class="table-light"><tr><th>Data</th><th>Status</th><th>Descrição</th><th class="text-end">Saldo</th></tr></thead>
+          <tbody>
+          {% for t in tx[:6] %}
+            <tr>
+              <td>{{ t.due_date or t.date }}</td>
+              <td>{% if t.status=='paid' %}<span class="badge text-bg-success">Pago</span>{% else %}<span class="badge text-bg-warning">Pendente</span>{% endif %}</td>
+              <td>{{ t.description or '' }}{% if t.asaas_invoice_url is defined and t.asaas_invoice_url %}<div><a target="_blank" href="{{ t.asaas_invoice_url }}">Link Asaas</a></div>{% endif %}</td>
+              <td class="text-end">R$ {{ cents_to_brl(t.balance_cents or 0) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-3">Sem lançamentos.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="mb-0">Retornos e tarefas</h6><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('patients.view_patient', pid=patient.id, tab='retornos') }}">Abrir CRM</a></div>
+      <div class="vstack gap-2">
+        {% for task in tasks[:5] %}
+          <div class="crm-mini"><b>{{ task.title }}</b><div class="text-muted small">{{ task.due_date or 'sem data' }} · {{ task.priority }} · {{ task.status }}</div></div>
+        {% else %}<div class="text-muted">Nenhum retorno/tarefa.</div>{% endfor %}
+      </div>
+    </div></div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="mb-0">Linha do tempo</h6><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('patients.view_patient', pid=patient.id, tab='timeline') }}">Ver tudo</a></div>
+      <div class="timeline-mini">
+        {% for item in timeline[:6] %}
+          <div class="timeline-item"><div class="tl-icon">{{ item.icon }}</div><div><div class="fw-semibold">{{ item.title }}</div><div class="text-muted small">{{ sql_to_br(item.date) }} · {{ item.text }}</div></div></div>
+        {% else %}<div class="text-muted">Nada registrado ainda.</div>{% endfor %}
+      </div>
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm h-100"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="mb-0">Últimos documentos</h6><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('patients.view_patient', pid=patient.id, tab='documentos') }}">Abrir</a></div>
+      <div class="vstack gap-2">
+        {% for doc in documents[:4] %}
+          <div class="crm-mini"><b>{{ doc.title }}</b><div class="text-muted small">{{ doc.doc_type }} · {{ doc.status }} · {{ sql_to_br(doc.signed_at or doc.created_at) }}</div></div>
+        {% else %}<div class="text-muted">Nenhum documento criado.</div>{% endfor %}
+      </div>
+    </div></div>
+  </div>
+</div>
+
+{% elif tab=='orcamentos' %}
+<div class="alert alert-info border mb-3">
+  <b>Orçamento não entra no financeiro.</b>
+  Aqui é só proposta/planejamento. Ao salvar ou aprovar um orçamento, ele pode ir para o <b>Plano/Ficha</b>, mas não vira entrada.
+  O financeiro só recebe valor quando usar <b>Nova cobrança</b>, <b>Cobrar procedimento</b>, <b>Cobrar vários</b> ou <b>Cobrar tudo</b>.
+</div>
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+      <div>
+        <h6 class="mb-1">Novo orçamento</h6>
+        <div class="text-muted small">Registre propostas de tratamento antes de virar plano do paciente.</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <form method="post" action="{{ url_for('patients.budget_approve_all', pid=patient.id) }}" onsubmit="return confirm('Aprovar todos os orçamentos em aberto para o Plano/Ficha?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-success"><i class="bi bi-check2-all me-1"></i>Aprovar todos para plano</button>
+        </form>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('finance.transaction_new', patient_id=patient.id, kind='income') }}">
+          <i class="bi bi-cash-stack me-1"></i>Nova cobrança no financeiro
+        </a>
+      </div>
+    </div>
+
+    <form method="post" action="{{ url_for('patients.budget_add', pid=patient.id) }}" class="row g-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-lg-7">
+        <input class="form-control" name="description" list="procedures-list" placeholder="Descrição do procedimento" required>
+        <datalist id="procedures-list">{% for proc in procedures %}<option value="{{ proc.name }}">{% endfor %}</datalist>
+      </div>
+      <div class="col-lg-3"><input class="form-control money" name="amount" placeholder="Valor (R$)" inputmode="decimal" required></div>
+      <div class="col-lg-2 d-grid"><button class="btn btn-brand">Adicionar</button></div>
+    </form>
+
+    <div class="alert alert-light border mt-3 mb-0 small">
+      <b>Sobre o botão “Aprovar para plano”:</b> ele não lança cobrança no financeiro. Ele serve para transformar o orçamento aprovado em item do <b>Plano/Ficha</b> do paciente, ajudando a acompanhar o tratamento. Para gerar cobrança/recebimento, use o botão <b>Nova cobrança no financeiro</b>.
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 evolution-history-card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle budget-table">
+      <thead class="table-light">
+        <tr>
+          <th>Descrição</th>
+          <th>Data</th>
+          <th class="text-end">Valor</th>
+          <th>Status</th>
+          <th style="width:430px"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for b in budgets %}
+        <tr>
+          <td>{{ b.description }}</td>
+          <td>{{ sql_to_br(b.created_at) }}</td>
+          <td class="text-end">R$ {{ cents_to_brl(b.amount_cents) }}</td>
+          <td>
+            {% if b.status=='aprovado' %}
+              <span class="badge text-bg-success">Aprovado para plano</span>
+            {% elif b.status=='reprovado' %}
+              <span class="badge text-bg-danger">Reprovado</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Aberto</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <div class="d-flex gap-1 flex-wrap justify-content-end">
+              <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ url_for('patients.budget_print', pid=patient.id, bid=b.id) }}">Imprimir</a>
+              <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#edit-budget-{{ b.id }}">
+                Editar
+              </button>
+
+              {% if b.status!='aprovado' %}
+                <form method="post" action="{{ url_for('patients.budget_status', pid=patient.id, bid=b.id, s='aprovado') }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"  class="btn btn-sm btn-success" >Aprovar para plano</button></form><div class="small text-muted mt-1">Não lança financeiro</div>
+                <form method="post" action="{{ url_for('patients.budget_status', pid=patient.id, bid=b.id, s='reprovado') }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"  class="btn btn-sm btn-outline-danger" >Reprovar</button></form>
+              {% else %}
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('patients.view_patient', pid=patient.id, tab='plano_ficha') }}">Ver no plano</a>
+              {% endif %}
+
+              <form method="post" action="{{ url_for('patients.budget_delete', pid=patient.id, bid=b.id) }}" onsubmit="return confirm('Excluir este orçamento? Se ele estiver aprovado, o item criado no plano também será removido.')" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger">Excluir</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        <tr class="collapse budget-edit-row" id="edit-budget-{{ b.id }}">
+          <td colspan="5">
+            <form method="post" action="{{ url_for('patients.budget_edit', pid=patient.id, bid=b.id) }}" class="row g-2 align-items-end"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="col-lg-7">
+                <label class="form-label small">Descrição</label>
+                <input class="form-control" name="description" value="{{ b.description }}" required>
+              </div>
+              <div class="col-lg-3">
+                <label class="form-label small">Valor (R$)</label>
+                <input class="form-control money" name="amount" value="{{ cents_to_brl(b.amount_cents) }}" inputmode="decimal" required>
+              </div>
+              <div class="col-lg-2 d-grid">
+                <button class="btn btn-brand">Salvar edição</button>
+              </div>
+              {% if b.status=='aprovado' %}
+                <div class="col-12 text-muted small">Como este orçamento já foi aprovado, a edição também atualiza o item correspondente no Plano/Ficha.</div>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Nenhum orçamento.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab=='plano_ficha' %}
+<div class="alert alert-light border mb-3">
+  <b>Plano/Ficha é separado do financeiro.</b>
+  Procedimentos aprovados aparecem aqui para controle clínico.
+  Eles só entram como entrada financeira quando forem cobrados/pagos.
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+          <div>
+            <h6 class="mb-1">Resumo financeiro do plano</h6>
+            <div class="text-muted small">Use pagamento do plano completo quando o paciente pagar tudo junto. Depois marque os procedimentos como feitos conforme for realizando.</div>
+          </div>
+          {% if plan_summary.status=='quitado' %}<span class="badge text-bg-success">Plano quitado</span>{% elif plan_summary.status=='parcial' %}<span class="badge text-bg-warning">Plano parcial</span>{% else %}<span class="badge text-bg-secondary">Sem pagamento</span>{% endif %}
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-4"><div class="mini-stat"><div class="text-muted small">Total do plano</div><b>R$ {{ plan_summary.total }}</b></div></div>
+          <div class="col-md-4"><div class="mini-stat"><div class="text-muted small">Recebido</div><b class="text-success">R$ {{ plan_summary.received }}</b></div></div>
+          <div class="col-md-4"><div class="mini-stat"><div class="text-muted small">Saldo</div><b class="{% if plan_summary.financial_balance_cents > 0 %}text-danger{% else %}text-success{% endif %}">R$ {{ plan_summary.financial_balance }}</b></div></div>
+        </div>
+        {% if can_finance %}<form method="post" action="{{ url_for('patients.plan_payment', pid=patient.id) }}" class="row g-2 align-items-end"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-md-4"><label class="form-label small">Valor</label><input class="form-control money" name="amount" value="{{ plan_summary.financial_balance if plan_summary.financial_balance_cents > 0 else plan_summary.total }}" placeholder="Valor pago"></div>
+          <div class="col-md-4"><label class="form-label small">Status</label><select class="form-select" name="status"><option value="paid">Pago agora / já pago</option><option value="pending">A receber</option></select></div>
+          <div class="col-md-4"><label class="form-label small">Forma</label><select class="form-select" name="payment_method">{% for k,label in payment_methods %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+          <div class="col-md-4"><label class="form-label small">Data que pagou</label><input class="form-control" type="date" name="paid_date" value="{{ today }}"><div class="form-text">Use a data real para não bagunçar o balanço do mês.</div></div>
+          <div class="col-md-4"><label class="form-label small">Vencimento</label><input class="form-control" type="date" name="due_date"><div class="form-text">Para boleto/parcela pendente.</div></div>
+          <div class="col-md-4"><label class="form-label small">Parcelas</label><input class="form-control" type="number" name="installments_total" min="1" max="36" value="1"><div class="form-text">Ex.: 3x com vencimento 05/07.</div></div>
+          <div class="col-md-8"><label class="form-label small">Descrição</label><input class="form-control" name="description" value="Pagamento do tratamento completo"></div>
+          <div class="col-md-4 d-grid"><button class="btn btn-brand">Lançar no plano completo</button></div>
+        </form>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h6 class="mb-2">Como usar</h6>
+        <div class="small text-muted">
+          <b>Pagamento completo:</b> lance aqui uma vez e o plano aparece como pago/quitado.<br>
+          <b>Procedimentos:</b> marque como feito conforme for atendendo.<br>
+          <b>Boleto/parcelas:</b> coloque vencimento e parcelas. Depois dê baixa pelo valor e data que realmente caiu.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="card border-0 shadow-sm mb-3 evolution-shortcut">
+  <div class="card-body p-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+      <div class="eyebrow mb-1">Registro clínico</div>
+      <h6 class="mb-1">Ficha de evolução do paciente</h6>
+      <div class="text-muted small">Registre com detalhes o que foi feito no dia, materiais utilizados, intercorrências, conduta e próximo retorno.</div>
+    </div>
+    <a class="btn btn-brand" href="{{ url_for('patients.view_patient', pid=patient.id, tab='evolucao') }}">
+      <i class="bi bi-journal-medical me-1"></i>Abrir ficha de evolução
+    </a>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+      <div>
+        <h6 class="mb-1">Cobrar procedimentos</h6>
+        <div class="text-muted small">Use <b>Cobrar tudo</b> para lançar todos os procedimentos em aberto com um clique, ou marque apenas alguns procedimentos abaixo.</div>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge text-bg-light">Caixa rápido</span>
+        {% if plan_summary.financial_balance_cents > 0 %}
+        {% if can_finance %}<form method="post" action="{{ url_for('patients.plan_charge_selected', pid=patient.id) }}" class="m-0" onsubmit="return confirm('Criar a cobrança dos procedimentos ainda não cobrados? O valor ficará a receber até registrar o pagamento.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="charge_all" value="1">
+          <input type="hidden" name="status" value="pending">
+          <input type="hidden" name="payment_method" value="pix">
+          <input type="hidden" name="date" value="{{ today }}">
+          <input type="hidden" name="installments_total" value="1">
+          <input type="hidden" name="description" value="Cobrança de todos os procedimentos em aberto">
+          <button class="btn btn-sm btn-brand" type="submit"><i class="bi bi-lightning-charge me-1"></i>Cobrar tudo</button>
+        </form>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% if can_finance %}<form method="post" action="{{ url_for('patients.plan_charge_selected', pid=patient.id) }}" class="row g-3 multi-plan-charge-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="kind" value="income"><input type="hidden" name="patient_id" value="{{ patient.id }}"><input type="hidden" name="plan_item_id" value="">
+      <input type="hidden" name="amount" class="multi-total-input" value=""><input type="hidden" name="description" class="multi-description-input" value="">
+      <div class="col-12"><div class="multi-plan-grid">
+        {% for it in plan %}
+          <label class="multi-plan-option {% if it.financial_balance_cents <= 0 %}is-paid{% endif %}">
+            <input class="form-check-input multi-plan-check" type="checkbox" name="plan_item_ids" value="{{ it.id }}" data-title="{{ it.procedure }}" data-amount="{{ it.financial_balance_cents if it.financial_balance_cents > 0 else it.amount_cents }}" {% if it.financial_balance_cents <= 0 %}disabled{% endif %}>
+            <span><b>{{ it.procedure }}</b><small>{% if it.financial_balance_cents > 0 %}Saldo R$ {{ cents_to_brl(it.financial_balance_cents) }}{% else %}Quitado{% endif %}</small></span>
+          </label>
+        {% endfor %}
+      </div></div>
+      <div class="col-md-3"><label class="form-label small">Status</label><select class="form-select" name="status"><option value="paid">Pago</option><option value="pending" selected>Pendente</option></select></div>
+      <div class="col-md-3"><label class="form-label small">Pagamento</label><select class="form-select" name="payment_method">{% for k,label in payment_methods %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label small">Data pag.</label><input class="form-control" type="date" name="date" value="{{ today }}"></div>
+      <div class="col-md-2"><label class="form-label small">Vencimento</label><input class="form-control" type="date" name="due_date"></div>
+      <div class="col-md-2"><label class="form-label small">Parcelas</label><input class="form-control" type="number" name="installments_total" min="1" max="36" value="1"></div>
+      <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2"><div class="small text-muted">Total selecionado: <b class="multi-total-label">R$ 0,00</b></div><button class="btn btn-brand" type="submit"><i class="bi bi-cash-stack me-1"></i>Cobrar selecionados</button></div>
+    </form>{% endif %}
+    <div class="form-text mt-2"><b>Cobrar tudo</b> lança todos os procedimentos em aberto como pago hoje. Para boleto, pendente ou forma de pagamento diferente, use a seleção manual abaixo.</div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="mb-1">Plano do paciente</h6><div class="text-muted small">Parte clínica: acompanhe procedimentos, etapas e marque o que foi feito. Se lançou errado, use Excluir do plano. Pagamentos já lançados são preservados no financeiro.</div></div>
+  <div class="table-responsive"><table class="table table-hover mb-0 align-middle">
+    <thead class="table-light"><tr><th>Procedimento</th><th>Dente</th><th class="text-end">Valor</th><th class="text-end">Recebido</th><th class="text-end">Saldo</th><th>Status clínico</th><th>Status financeiro</th><th style="min-width:320px">Etapas</th></tr></thead>
+    <tbody>{% for it in plan %}<tr>
+      <td>
+        <b>{{ it.procedure }}</b>
+        <div class="small text-muted">{{ sql_to_br(it.created_at) }}</div>
+        <div class="d-flex gap-1 flex-wrap mt-2">
+          <a class="btn btn-sm btn-outline-success" href="{{ url_for('finance.transaction_new', patient_id=patient.id, kind='income', plan_item_id=it.id) }}">Cobrar só este procedimento</a>
+          <form method="post" action="{{ url_for('patients.plan_delete', pid=patient.id, iid=it.id) }}" class="d-inline" onsubmit="return confirm('Excluir este item do plano? Se houver lançamento financeiro vinculado, ele será preservado no financeiro do paciente, mas sem vínculo com este procedimento.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger">Excluir do plano</button>
+          </form>
+        </div>
+      </td>
+      <td>{{ it.tooth or '-' }}</td>
+      <td class="text-end">R$ {{ cents_to_brl(it.amount_cents) }}</td>
+      <td class="text-end text-success">R$ {{ cents_to_brl(it.paid_cents) }}</td>
+      <td class="text-end {% if it.financial_balance_cents > 0 %}text-danger{% else %}text-success{% endif %}">R$ {{ cents_to_brl(it.financial_balance_cents) }}</td>
+      <td>{% if it.done %}<span class="badge text-bg-success">Feito</span><div class="small text-muted">{{ sql_to_br(it.done_at) }}</div><form method="post" action="{{ url_for('patients.plan_toggle', pid=patient.id, iid=it.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"  class="btn btn-sm btn-outline-secondary mt-2" >Desfazer</button></form>{% else %}<span class="badge text-bg-warning">Em andamento</span><br><form method="post" action="{{ url_for('patients.plan_toggle', pid=patient.id, iid=it.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"  class="btn btn-sm btn-brand mt-2" >Marcar feito</button></form>{% endif %}</td>
+      <td>{% if it.financial_status=='quitado_plano' %}<span class="badge text-bg-success">Quitado no plano</span>{% elif it.financial_status=='plano_parcial' %}<span class="badge text-bg-warning">Plano parcial</span>{% elif it.financial_status=='quitado' %}<span class="badge text-bg-success">Quitado</span>{% elif it.financial_status=='parcial' %}<span class="badge text-bg-warning">Parcial</span>{% else %}<span class="badge text-bg-secondary">Sem pagamento</span>{% endif %}</td>
+      <td><ul class="small mb-2" style="padding-left:18px">{% for st in it.steps %}<li>{% if st.done %}✅{% else %}🔲{% endif %} {{ st.step }} <form method="post" action="{{ url_for('patients.plan_step_toggle', pid=patient.id, sid=st.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"  class="ms-2" >alternar</button></form></li>{% else %}<li class="text-muted">Sem etapas.</li>{% endfor %}</ul><form method="post" action="{{ url_for('patients.plan_add_step', pid=patient.id, iid=it.id) }}" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input class="form-control" name="step" placeholder="Nova etapa" required><button class="btn btn-outline-secondary">+</button></form></td>
+    </tr>{% else %}<tr><td colspan="8" class="text-center text-muted py-4">Nenhum item no plano.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <div><h6 class="mb-1">Parcelas e pagamentos do paciente</h6><div class="text-muted small">Para emitir outro boleto, clique em Novo boleto/parcela. Quando cair no banco, dê baixa pelo valor e pela data real do pagamento. Se lançou valor errado, use <b>Editar</b> ou <b>Excluir</b> na própria linha.</div></div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-sm btn-brand" href="{{ url_for('finance.transaction_new', patient_id=patient.id, kind='income', plan_item_id=0, status='pending', payment_method='boleto', description='Boleto do tratamento') }}">
+          <i class="bi bi-upc-scan me-1"></i>Novo boleto / parcela
+        </a>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('finance.transaction_new', patient_id=patient.id, kind='income', plan_item_id=0, status='pending') }}">Outro lançamento</a>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>Vencimento</th><th>Descrição</th><th>Status</th><th class="text-end">Final</th><th class="text-end">Pago</th><th class="text-end">Saldo</th><th style="min-width:360px">Dar baixa</th><th style="min-width:260px">Ações</th></tr></thead>
+        <tbody>
+        {% for f in tx %}
+          {% if f.kind=='income' %}
+          <tr>
+            <td>{{ f.due_date or f.date }}</td>
+            <td><b>{{ f.description or 'Lançamento' }}</b><div class="small text-muted">{% if f.plan_item_id is defined and f.plan_item_id==0 %}Plano completo{% elif f.plan_item_name %}{{ f.plan_item_name }}{% else %}Financeiro do paciente{% endif %} · {{ f.installment_number }}/{{ f.installments_total }}</div></td>
+            <td>{% if f.status=='paid' %}<span class="badge text-bg-success">Pago</span>{% elif (f.due_date or f.date) < today %}<span class="badge text-bg-danger">Vencido</span>{% else %}<span class="badge text-bg-warning">Pendente</span>{% endif %}</td>
+            <td class="text-end">R$ {{ cents_to_brl(f.final_amount_cents or f.amount_cents) }}</td>
+            <td class="text-end text-success">R$ {{ cents_to_brl(f.paid_amount_cents or 0) }}</td>
+            <td class="text-end"><b>R$ {{ cents_to_brl(f.balance_cents or 0) }}</b></td>
+            <td>
+              {% if f.status!='paid' and (f.balance_cents or 0) > 0 %}
+              {% if can_finance %}<form method="post" action="{{ url_for('patients.patient_quick_payment', pid=patient.id, tid=f.id) }}" class="row g-1 align-items-end"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="col-4"><input class="form-control form-control-sm money" name="amount" value="{{ cents_to_brl(f.balance_cents or 0) }}" placeholder="Valor"></div>
+                <div class="col-4"><input class="form-control form-control-sm" type="date" name="paid_date" value="{{ today }}"></div>
+                <div class="col-3"><select class="form-select form-select-sm" name="payment_method">{% for k,label in payment_methods %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+                <div class="col-1"><button class="btn btn-sm btn-success" title="Dar baixa">✓</button></div>
+              </form>{% endif %}
+              {% else %}<span class="text-muted small">baixado</span>{% endif %}
+            </td>
+            <td>
+              <div class="d-flex gap-1 flex-wrap align-items-center">
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('finance.transaction_edit', tid=f.id) }}">Editar</a>
+                {% if can_finance %}<form method="post" action="{{ url_for('patients.patient_transaction_delete', pid=patient.id, tid=f.id) }}" class="d-flex gap-1 align-items-center" onsubmit="return confirm('Excluir este lançamento financeiro? O valor sairá do recebido lançado e do financeiro do paciente.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input class="form-control form-control-sm" style="width:88px" type="password" name="finance_password" placeholder="Senha">
+                  <button class="btn btn-sm btn-outline-danger">Excluir</button>
+                </form>{% endif %}
+              </div>
+              <div class="form-text small">A exclusão pede senha do financeiro.</div>
+            </td>
+          </tr>
+          {% endif %}
+        {% else %}
+          <tr><td colspan="8" class="text-center text-muted py-3">Nenhum lançamento financeiro para este paciente.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card shadow-sm border-0"><div class="card-body"><h6 class="mb-3">Ficha clínica completa</h6>
+    <form method="post" action="{{ url_for('patients.record_save', pid=patient.id) }}" class="row g-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-md-6"><label class="form-label small text-muted">Queixa principal</label><input class="form-control" name="queixa"></div>
+      <div class="col-md-6"><label class="form-label small text-muted">Profissional</label><input class="form-control" name="responsavel"></div>
+      <div class="col-12"><label class="form-label small text-muted">Histórico / evolução</label><textarea class="form-control" name="historico" rows="3"></textarea></div>
+      <div class="col-md-6"><label class="form-label small text-muted">Exame extraoral</label><textarea class="form-control" name="exames_extra" rows="2"></textarea></div>
+      <div class="col-md-6"><label class="form-label small text-muted">Exame intraoral</label><textarea class="form-control" name="exames_intra" rows="2"></textarea></div>
+      <div class="col-md-6"><label class="form-label small text-muted">PA</label><input class="form-control" name="sinais_pa"></div>
+      <div class="col-md-6"><label class="form-label small text-muted">FC</label><input class="form-control" name="sinais_fc"></div>
+      <div class="col-12"><label class="form-label small text-muted">Diagnóstico</label><textarea class="form-control" name="diagnostico" rows="2"></textarea></div>
+      <div class="col-12"><label class="form-label small text-muted">Conduta</label><textarea class="form-control" name="conduta" rows="2"></textarea></div>
+      <div class="col-12 d-grid"><button class="btn btn-brand">Salvar ficha</button></div>
+    </form>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card shadow-sm border-0"><div class="card-body"><h6 class="mb-3">Histórico de fichas completas</h6><div class="table-responsive"><table class="table table-sm align-middle"><thead class="table-light"><tr><th>Data</th><th>Queixa</th><th>Profissional</th><th></th></tr></thead><tbody>{% for r in records %}<tr><td>{{ sql_to_br(r.created_at) }}</td><td>{{ (r.queixa or '')[:60] }}</td><td>{{ r.responsavel or '-' }}</td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('patients.record_view', pid=patient.id, rid=r.id) }}">Ver</a> <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ url_for('patients.record_print', pid=patient.id, rid=r.id) }}">Imprimir</a></td></tr>{% else %}<tr><td colspan="4" class="text-center text-muted py-3">Nenhuma ficha.</td></tr>{% endfor %}</tbody></table></div></div></div></div>
+</div>
+
+{% elif tab=='evolucao' %}
+<div class="row g-3">
+  <div class="col-xl-5">
+    <div class="card shadow-sm border-0 sticky-xl-top evolution-form-card" style="top:92px">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+          <div>
+            <div class="eyebrow mb-1">Registro clínico do dia</div>
+            <h5 class="mb-1">Nova ficha de evolução</h5>
+            <div class="text-muted small">Escreva com detalhes o atendimento realizado e qualquer intercorrência.</div>
+          </div>
+          <span class="badge text-bg-light">Clínico</span>
+        </div>
+
+        <form method="post" action="{{ url_for('patients.evolution_add', pid=patient.id) }}" class="row g-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-md-6">
+            <label class="form-label">Data e hora do atendimento</label>
+            <input class="form-control" type="datetime-local" name="performed_at" value="{{ now_local }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Profissional</label>
+            <input class="form-control" name="provider" list="evolution-providers" placeholder="Quem realizou">
+            <datalist id="evolution-providers">
+              {% for p in providers %}<option value="{{ p.name }}">{% endfor %}
+            </datalist>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Tipo de atendimento / procedimento</label>
+            <input class="form-control" name="title" placeholder="Ex.: Manutenção ortodôntica, restauração, profilaxia..." required>
+          </div>
+
+          <div class="col-md-7">
+            <label class="form-label">Vincular ao plano</label>
+            <select class="form-select" name="plan_item_id">
+              <option value="">— Sem vínculo com o plano —</option>
+              {% for it in plan %}
+                <option value="{{ it.id }}">{{ it.procedure }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label">Dente / região</label>
+            <input class="form-control" name="tooth_region" placeholder="Ex.: 16, arcada superior...">
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Evolução detalhada: o que foi feito?</label>
+            <textarea class="form-control evolution-textarea" name="note" rows="6" placeholder="Descreva todo o atendimento realizado, ajustes, técnica utilizada, resposta do paciente e demais detalhes..." required></textarea>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Materiais, medicamentos ou aparelhos utilizados</label>
+            <textarea class="form-control" name="materials" rows="3" placeholder="Ex.: fio 0.016, resina A2, anestésico, elástico, medicação prescrita..."></textarea>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Intercorrências</label>
+            <textarea class="form-control" name="intercurrences" rows="3" placeholder="Ex.: Sem intercorrências. Ou descreva dor, sangramento, reação, quebra, dificuldade clínica...">Sem intercorrências.</textarea>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Conduta, orientação e próximos passos</label>
+            <textarea class="form-control" name="conduct" rows="3" placeholder="Ex.: orientado higiene, manter elástico, prescrito medicamento, retornar para avaliação..."></textarea>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Próximo retorno, se houver</label>
+            <input class="form-control" type="date" name="return_date">
+          </div>
+          <div class="col-12 col-md-6 d-grid align-items-end evolution-save-wrap">
+            <button class="btn btn-brand mt-md-4" type="submit">
+              <i class="bi bi-check2-circle me-1"></i>Salvar ficha de evolução
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-7">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+          <div>
+            <div class="eyebrow mb-1">Histórico clínico</div>
+            <h5 class="mb-1">Evoluções registradas</h5>
+            <div class="text-muted small">Cada atendimento fica salvo pela data real em que foi realizado.</div>
+          </div>
+          <span class="badge text-bg-light">{{ clinical_evolutions|length }} registro(s)</span>
+        </div>
+
+        <div class="vstack gap-3">
+          {% for ev in clinical_evolutions %}
+          <div class="evolution-record">
+            <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+              <div class="flex-grow-1">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="evolution-date">{{ sql_to_br(ev.performed_at) }}</span>
+                  <span class="badge text-bg-light">{{ ev.title }}</span>
+                  {% if ev.plan_item_name %}<span class="badge bg-info-subtle text-info">{{ ev.plan_item_name }}</span>{% endif %}
+                </div>
+                <div class="fw-semibold mt-2">{{ ev.provider or 'Profissional não informado' }}{% if ev.tooth_region %} · Dente/região: {{ ev.tooth_region }}{% endif %}</div>
+                <div class="mt-2 evolution-note">{{ ev.note or 'Sem descrição.' }}</div>
+
+                {% if ev.intercurrences %}
+                <div class="mt-2 small"><b>Intercorrências:</b> {{ ev.intercurrences }}</div>
+                {% endif %}
+                {% if ev.conduct %}
+                <div class="mt-1 small"><b>Conduta:</b> {{ ev.conduct }}</div>
+                {% endif %}
+                {% if ev.return_date %}
+                <div class="mt-1 small text-muted"><b>Próximo retorno:</b> {{ ev.return_date }}</div>
+                {% endif %}
+              </div>
+              <div class="d-flex gap-1 flex-wrap">
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('patients.evolution_view', pid=patient.id, eid=ev.id) }}">Ver ficha</a>
+                <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ url_for('patients.evolution_print', pid=patient.id, eid=ev.id) }}">Imprimir</a>
+                <form method="post" action="{{ url_for('patients.evolution_delete', pid=patient.id, eid=ev.id) }}" onsubmit="return confirm('Excluir esta ficha de evolução?')" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-danger">Excluir</button>
+                </form>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <div class="text-center text-muted py-5">
+            <i class="bi bi-journal-medical fs-2 d-block mb-2"></i>
+            Nenhuma ficha de evolução registrada para este paciente.
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .multi-plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.multi-plan-option{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px;background:#fff;cursor:pointer;transition:all .18s ease}.multi-plan-option:hover{border-color:var(--accent);transform:translateY(-1px)}.multi-plan-option.is-paid{opacity:.55;cursor:not-allowed;background:#faf7f5}.multi-plan-option span{display:flex;flex-direction:column;line-height:1.2}.multi-plan-option small{color:var(--soft);font-size:.78rem;margin-top:3px}
+</style>
+<script>
+document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".multi-plan-charge-form").forEach(form=>{const checks=Array.from(form.querySelectorAll(".multi-plan-check"));const totalInput=form.querySelector(".multi-total-input");const descInput=form.querySelector(".multi-description-input");const totalLabel=form.querySelector(".multi-total-label");function centsToBRL(cents){return (cents/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}function update(){const selected=checks.filter(c=>c.checked&&!c.disabled);const total=selected.reduce((s,c)=>s+(parseInt(c.dataset.amount||"0",10)||0),0);const names=selected.map(c=>c.dataset.title||"Procedimento");if(totalInput)totalInput.value=centsToBRL(total);if(descInput)descInput.value=names.length?("Procedimentos selecionados: "+names.join(", ")):"";if(totalLabel)totalLabel.textContent="R$ "+centsToBRL(total);}checks.forEach(c=>c.addEventListener("change",update));form.addEventListener("submit",e=>{update();if(!checks.some(c=>c.checked&&!c.disabled)){e.preventDefault();alert("Selecione pelo menos um procedimento para cobrar.");}});update();});});
+</script>
+
+{% elif tab=='anamnese' %}
+<div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="mb-3">Nova anamnese</h6>
+  <form method="post" action="{{ url_for('patients.anamnesis_save', pid=patient.id) }}" class="row g-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-6"><label class="form-label small text-muted">Profissional / responsável</label><input class="form-control" name="responsavel"></div>
+    <div class="col-md-6"><label class="form-label small text-muted">Queixa principal</label><input class="form-control" name="queixa"></div>
+    <div class="col-md-4"><label class="form-label small text-muted">Alergias</label><textarea class="form-control" name="alergias" rows="2"></textarea></div>
+    <div class="col-md-4"><label class="form-label small text-muted">Alergia à picada de abelha ou outro inseto?</label><select class="form-select" name="bee_sting_allergy"><option value="">—</option><option value="nao">Não</option><option value="sim">Sim</option><option value="nao_sabe">Não sabe</option></select></div>
+    <div class="col-md-4"><label class="form-label small text-muted">Já fez preenchimento ou Botox?</label><select class="form-select" name="facial_filler"><option value="">—</option><option value="nao">Não</option><option value="sim">Sim</option><option value="nao_sabe">Não sabe</option></select></div>
+    <div class="col-md-4"><label class="form-label small text-muted">Medicamentos</label><textarea class="form-control" name="medicamentos" rows="2"></textarea></div>
+    <div class="col-md-8"><label class="form-label small text-muted">Doenças/condições</label><textarea class="form-control" name="doencas" rows="2"></textarea></div>
+    <div class="col-md-6"><label class="form-label small text-muted">Histórico médico</label><textarea class="form-control" name="historico_medico" rows="3"></textarea></div>
+    <div class="col-md-6"><label class="form-label small text-muted">Cirurgias</label><textarea class="form-control" name="cirurgias" rows="3"></textarea></div>
+    <div class="col-md-6"><label class="form-label small text-muted">Reação a anestesia</label><textarea class="form-control" name="anestesia_reacao" rows="2"></textarea></div>
+    <div class="col-md-6"><label class="form-label small text-muted">Sangramento/anticoagulante</label><textarea class="form-control" name="sangramento" rows="2"></textarea></div>
+    <div class="col-md-4"><label class="form-label small text-muted">Gestante</label><select class="form-select" name="gestante"><option value="">—</option><option value="nao">Não</option><option value="sim">Sim</option><option value="nao_aplica">Não se aplica</option></select></div>
+    <div class="col-md-4"><label class="form-label small text-muted">Fumante</label><select class="form-select" name="fumante"><option value="">—</option><option value="nao">Não</option><option value="sim">Sim</option><option value="ocasional">Ocasional</option></select></div>
+    <div class="col-md-4"><label class="form-label small text-muted">Álcool</label><select class="form-select" name="alcool"><option value="">—</option><option value="nao">Não</option><option value="sim">Sim</option><option value="social">Social</option></select></div>
+    <div class="col-12"><div class="border rounded p-3"><div class="text-muted small mb-2">Marque se possui:</div><div class="row g-2">{% for key,label in [('hipertensao','Hipertensão'),('diabetes','Diabetes'),('cardiaco','Cardíaco'),('hepatite','Hepatite'),('hiv','HIV')] %}<div class="col-md-3 form-check ms-3"><input class="form-check-input" type="checkbox" value="1" id="{{ key }}" name="{{ key }}"><label class="form-check-label" for="{{ key }}">{{ label }}</label></div>{% endfor %}</div></div></div>
+    <div class="col-12"><label class="form-label small text-muted">Observações</label><textarea class="form-control" name="observacoes" rows="2"></textarea></div>
+
+    <div class="col-12">
+      <div class="anamnesis-sign-box">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+          <div>
+            <h6 class="mb-1">Assinatura da anamnese</h6>
+            <div class="text-muted small">Pode assinar agora ou reutilizar uma assinatura na tela já feita em contrato/termo deste paciente.</div>
+          </div>
+          {% if signed_documents and signed_documents|length %}
+            <span class="badge text-bg-success">{{ signed_documents|length }} assinatura(s) disponível(is)</span>
+          {% else %}
+            <span class="badge text-bg-light">Sem assinatura anterior</span>
+          {% endif %}
+        </div>
+
+        <div class="vstack gap-2">
+          {% if signed_documents and signed_documents|length %}
+          <label class="form-check signature-choice">
+            <input class="form-check-input signature-mode" type="radio" name="signature_mode" value="reuse" checked>
+            <span class="form-check-label"><b>Usar assinatura existente</b> <span class="text-muted small">não precisa o paciente assinar de novo</span></span>
+          </label>
+          <select class="form-select signature-reuse-select" name="signature_source_doc_id">
+            {% for doc in signed_documents %}
+              <option value="{{ doc.id }}">{{ doc.title }} · {{ sql_to_br(doc.signed_at) }}{% if doc.signer_name %} · {{ doc.signer_name }}{% endif %}</option>
+            {% endfor %}
+          </select>
+          {% endif %}
+
+          <label class="form-check signature-choice">
+            <input class="form-check-input signature-mode" type="radio" name="signature_mode" value="sign_now" {% if not signed_documents or not signed_documents|length %}checked{% endif %}>
+            <span class="form-check-label"><b>Assinar agora na tela</b> <span class="text-muted small">paciente assina com dedo, caneta touch ou mouse</span></span>
+          </label>
+
+          <div class="anamnesis-sign-now" {% if signed_documents and signed_documents|length %}style="display:none"{% endif %}>
+            <div class="row g-2 mb-2">
+              <div class="col-md-6"><input class="form-control" name="signer_name" placeholder="Nome de quem assinou" value="{{ patient.name }}"></div>
+              <div class="col-md-6"><input class="form-control" name="signer_document" placeholder="CPF/documento" value="{{ patient.cpf if patient.cpf is defined else '' }}"></div>
+            </div>
+            <div class="signature-pad-wrap">
+              <canvas class="signature-pad anamnesis-signature-pad" width="780" height="210"></canvas>
+              <input type="hidden" name="signature_data" class="signature-data">
+            </div>
+            <div class="d-flex gap-2 mt-2 flex-wrap">
+              <button type="button" class="btn btn-sm btn-outline-secondary clear-signature"><i class="bi bi-eraser me-1"></i>Limpar assinatura</button>
+            </div>
+          </div>
+
+          <label class="form-check signature-choice">
+            <input class="form-check-input signature-mode" type="radio" name="signature_mode" value="none">
+            <span class="form-check-label"><b>Salvar sem assinatura</b> <span class="text-muted small">pode assinar depois</span></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 d-grid"><button class="btn btn-brand">Salvar anamnese</button></div>
+  </form>
+</div></div>
+<div class="card shadow-sm border-0"><div class="card-body"><h6 class="mb-3">Histórico de anamneses</h6><div class="table-responsive"><table class="table table-sm align-middle"><thead class="table-light"><tr><th>Data</th><th>Queixa</th><th>Profissional</th><th>Assinatura</th><th></th></tr></thead><tbody>{% for a in anamneses %}<tr><td>{{ sql_to_br(a.created_at) }}</td><td>{{ (a.queixa or '')[:60] }}</td><td>{{ a.responsavel or '-' }}</td><td>{% if a.signature_data %}<span class="badge text-bg-success">Assinada</span>{% if a.signature_source_title %}<div class="small text-muted">{{ a.signature_source_title }}</div>{% endif %}{% else %}<span class="badge text-bg-warning">Sem assinatura</span>{% endif %}</td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('patients.anamnesis_view', pid=patient.id, aid=a.id) }}">Ver</a> <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ url_for('patients.anamnesis_print', pid=patient.id, aid=a.id) }}">Imprimir</a></td></tr>{% else %}<tr><td colspan="5" class="text-center text-muted py-3">Nenhuma anamnese.</td></tr>{% endfor %}</tbody></table></div></div></div>
+
+
+<style>
+  .anamnesis-sign-box{border:1px solid #ead8c9;background:linear-gradient(135deg,#fff8f3 0%,#fff 100%);border-radius:16px;padding:14px}
+  .signature-choice{padding:9px 10px;border-radius:12px;background:#fff;border:1px solid var(--line);margin:0}
+  .signature-choice .form-check-input{margin-top:.25rem}
+  .signature-pad-wrap{background:linear-gradient(135deg,#fff 0%,#fff8f3 100%);border:1px dashed var(--accent);border-radius:16px;padding:10px}
+  .signature-pad{width:100%;height:210px;background:#fff;border-radius:12px;touch-action:none;display:block}
+  @media(max-width:575px){.signature-pad{height:170px}.anamnesis-sign-box{padding:12px}}
+</style>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const form = document.querySelector("form[action*='/anamnese/save']");
+    if(!form) return;
+
+    const signNowBox = form.querySelector(".anamnesis-sign-now");
+    const modes = form.querySelectorAll(".signature-mode");
+    const canvas = form.querySelector(".signature-pad");
+    const input = form.querySelector(".signature-data");
+    const clearBtn = form.querySelector(".clear-signature");
+    let drawing = false;
+    let hasInk = false;
+    let ctx = null;
+
+    function selectedMode(){
+      const checked = form.querySelector(".signature-mode:checked");
+      return checked ? checked.value : "none";
+    }
+
+    function toggleSignatureMode(){
+      if(signNowBox){
+        signNowBox.style.display = selectedMode() === "sign_now" ? "block" : "none";
+        if(selectedMode() === "sign_now") setTimeout(resizeCanvas, 50);
+      }
+    }
+
+    function resizeCanvas(){
+      if(!canvas) return;
+      ctx = canvas.getContext("2d");
+      const ratio = Math.max(window.devicePixelRatio || 1, 1);
+      const rect = canvas.getBoundingClientRect();
+      if(!rect.width) return;
+      canvas.width = rect.width * ratio;
+      canvas.height = rect.height * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#3f2a22";
+    }
+
+    function pos(e){
+      const r = canvas.getBoundingClientRect();
+      const p = e.touches ? e.touches[0] : e;
+      return {x:p.clientX-r.left, y:p.clientY-r.top};
+    }
+    function start(e){ if(selectedMode() !== "sign_now") return; e.preventDefault(); drawing = true; hasInk = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); }
+    function move(e){ if(!drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); }
+    function end(){ if(!drawing) return; drawing = false; if(input) input.value = canvas.toDataURL("image/png"); }
+
+    modes.forEach(m => m.addEventListener("change", toggleSignatureMode));
+    toggleSignatureMode();
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
+    if(canvas){
+      canvas.addEventListener("mousedown", start);
+      canvas.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", end);
+      canvas.addEventListener("touchstart", start, {passive:false});
+      canvas.addEventListener("touchmove", move, {passive:false});
+      canvas.addEventListener("touchend", end);
+    }
+    if(clearBtn){
+      clearBtn.addEventListener("click", () => {
+        if(!ctx) resizeCanvas();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if(input) input.value = "";
+        hasInk = false;
+      });
+    }
+
+    form.addEventListener("submit", (e) => {
+      if(selectedMode() === "sign_now"){
+        if(!input.value && hasInk){ input.value = canvas.toDataURL("image/png"); }
+        if(!input.value){
+          e.preventDefault();
+          alert("Peça para o paciente assinar no quadro antes de salvar, ou escolha usar uma assinatura existente.");
+        }
+      }
+    });
+  });
+</script>
+
+{% elif tab=='agenda' %}
+<div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="mb-3">Novo agendamento</h6>
+  <form method="post" action="{{ url_for('patients.appointment_add', pid=patient.id) }}" class="row g-2 patient-agenda-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-3"><label class="form-label small text-muted">Início</label><input class="form-control" type="datetime-local" name="start_at" required></div>
+    <div class="col-md-3"><label class="form-label small text-muted">Fim</label><input class="form-control" type="datetime-local" name="end_at"></div>
+    <div class="col-md-3"><label class="form-label small text-muted">Profissional</label><select class="form-select" name="provider_id"><option value="">Selecione</option>{% for pr in providers %}<option value="{{ pr.id }}">{{ pr.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small text-muted">Status</label><select class="form-select" name="status"><option value="agendada">Agendada</option><option value="confirmada">Confirmada</option><option value="compareceu">Compareceu</option><option value="faltou">Faltou</option><option value="cancelada">Cancelada</option></select></div>
+    <div class="col-md-4"><label class="form-label small text-muted">Título</label><input class="form-control" name="title" value="Consulta"></div>
+    <div class="col-md-8"><label class="form-label small text-muted">Observações</label><input class="form-control" name="note"></div>
+    <div class="col-12 d-grid patient-agenda-save"><button class="btn btn-brand"><i class="bi bi-check2-circle me-1"></i>Salvar agendamento</button></div>
+  </form>
+</div></div>
+<div class="card shadow-sm border-0"><div class="card-body"><h6 class="mb-3">Agendamentos deste paciente</h6><div class="table-responsive"><table class="table table-sm align-middle"><thead class="table-light"><tr><th>Data/Hora</th><th>Profissional</th><th>Título</th><th>Status</th><th>Obs.</th><th></th></tr></thead><tbody>{% for a in appts %}<tr>
+  <td>{{ sql_to_br(a.start_at) }}</td><td>{{ a.provider_name or '-' }}</td><td>{{ a.title }}</td>
+  <td><form method="post" action="{{ url_for('patients.appointment_status', pid=patient.id, aid=a.id) }}" class="d-flex gap-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select class="form-select form-select-sm" name="status" onchange="this.form.submit()">{% for st in ['agendada','confirmada','compareceu','faltou','cancelada'] %}<option value="{{ st }}" {% if (a.status or 'agendada')==st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></form></td>
+  <td>{{ a.note or '' }}</td>
+  <td class="text-end"><div class="d-flex gap-1 justify-content-end flex-wrap"><a class="btn btn-sm btn-outline-success" target="_blank" href="{{ phone_to_whatsapp(patient.phone, reminder_template.replace('{paciente}', patient.name).replace('{clinica}', CLINIC_NAME).replace('{data}', sql_to_br(a.start_at)[:10]).replace('{hora}', sql_to_br(a.start_at)[11:16])) }}">WhatsApp</a> <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#edit-appt-{{ a.id }}">Editar</button> <form method="post" action="{{ url_for('patients.appointment_delete', pid=patient.id, aid=a.id) }}" class="d-inline" onsubmit="return confirm('Excluir este agendamento?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Excluir</button></form></div></td>
+</tr>
+<tr class="collapse" id="edit-appt-{{ a.id }}"><td colspan="6" class="bg-light">
+  <form method="post" action="{{ url_for('patients.appointment_edit', pid=patient.id, aid=a.id) }}" class="row g-2 align-items-end p-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-3"><label class="form-label small text-muted">Início</label><input class="form-control form-control-sm" type="datetime-local" name="start_at" value="{{ a.start_at[:16]|replace(' ', 'T') if a.start_at else '' }}" required></div>
+    <div class="col-md-3"><label class="form-label small text-muted">Fim</label><input class="form-control form-control-sm" type="datetime-local" name="end_at" value="{{ a.end_at[:16]|replace(' ', 'T') if a.end_at else '' }}"></div>
+    <div class="col-md-2"><label class="form-label small text-muted">Profissional</label><select class="form-select form-select-sm" name="provider_id"><option value="">—</option>{% for pr in providers %}<option value="{{ pr.id }}" {% if a.provider_id==pr.id %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small text-muted">Status</label><select class="form-select form-select-sm" name="status">{% for st in ['agendada','confirmada','compareceu','faltou','cancelada'] %}<option value="{{ st }}" {% if (a.status or 'agendada')==st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small text-muted">Título</label><input class="form-control form-control-sm" name="title" value="{{ a.title or 'Consulta' }}"></div>
+    <div class="col-md-10"><label class="form-label small text-muted">Observações</label><input class="form-control form-control-sm" name="note" value="{{ a.note or '' }}"></div>
+    <div class="col-md-2 d-grid"><button class="btn btn-sm btn-brand">Salvar edição</button></div>
+  </form>
+</td></tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-3">Nenhum agendamento.</td></tr>{% endfor %}</tbody></table></div></div></div>
+
+
+
+<style>
+  /* V47 - agenda do paciente mobile */
+  @media(max-width:768px){
+    .patient-agenda-form{
+      padding-bottom:120px!important;
+    }
+    .patient-agenda-save{
+      position:sticky!important;
+      bottom:92px!important;
+      z-index:25!important;
+      background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.95) 24%,#fff 44%)!important;
+      padding-top:14px!important;
+      margin-top:4px!important;
+    }
+    .patient-agenda-save .btn{
+      min-height:52px!important;
+      box-shadow:0 10px 26px rgba(68,45,38,.14)!important;
+    }
+    .tab-content-mobile-safe{
+      padding-bottom:170px!important;
+    }
+    input, select, textarea{
+      font-size:16px!important;
+    }
+  }
+</style>
+
+{% elif tab=='odontograma' %}
+<div class="card shadow-sm border-0 mb-3"><div class="card-body"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h6 class="mb-0">Odontograma</h6><button class="btn btn-outline-secondary btn-sm" type="button" onclick="window.print()">Imprimir</button></div><div class="mt-3">{% include 'partials/odontograma_inline.html' %}</div></div></div>
+<div class="card shadow-sm border-0"><div class="card-body"><h6 class="mb-3">Registros salvos</h6><div class="table-responsive"><table class="table table-sm align-middle"><thead class="table-light"><tr><th>Dente</th><th>Status</th><th>Obs.</th><th>Atualizado</th></tr></thead><tbody>{% for o in odontos %}<tr><td>{{ o.tooth }}</td><td>{{ o.status }}</td><td>{{ o.note or '' }}</td><td>{{ sql_to_br(o.updated_at) }}</td></tr>{% else %}<tr><td colspan="4" class="text-center text-muted py-3">Sem registros.</td></tr>{% endfor %}</tbody></table></div></div></div>
+
+{% elif tab=='fotos' %}
+<div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="mb-3">Adicionar foto do tratamento</h6><form method="post" enctype="multipart/form-data" action="{{ url_for('patients.photo_add', pid=patient.id) }}" class="row g-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="col-md-5"><input class="form-control" type="file" name="photo" accept="image/png,image/jpeg,image/webp" required></div><div class="col-md-5"><input class="form-control" name="caption" placeholder="Legenda: antes, depois, procedimento..."></div><div class="col-md-2 d-grid"><button class="btn btn-brand">Enviar</button></div></form></div></div>
+<div class="photo-grid">{% for ph in photos %}<div class="card border-0 shadow-sm photo-card"><img src="{{ url_for('patients.photo_file', pid=patient.id, photo_id=ph.id) }}" alt="{{ ph.caption or ph.original_name }}"><div class="card-body"><div class="fw-semibold small">{{ ph.caption or 'Foto do tratamento' }}</div><div class="text-muted small">{{ sql_to_br(ph.created_at) }}</div><form method="post" action="{{ url_for('patients.photo_delete', pid=patient.id, photo_id=ph.id) }}" onsubmit="return confirm('Excluir foto?')" class="mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Excluir</button></form></div></div>{% else %}<div class="card border-0 shadow-sm"><div class="card-body text-muted">Nenhuma foto adicionada ainda.</div></div>{% endfor %}</div>
+
+{% elif tab=='retornos' %}
+<div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="mb-3">Novo retorno / tarefa do paciente</h6>
+  <form method="post" action="{{ url_for('patients.task_add', pid=patient.id) }}" class="row g-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-5"><input class="form-control" name="title" placeholder="Ex.: Ligar para retorno da avaliação" required></div>
+    <div class="col-md-2"><input class="form-control" type="date" name="due_date"></div>
+    <div class="col-md-2"><select class="form-select" name="priority"><option value="normal">Normal</option><option value="alta">Alta</option><option value="urgente">Urgente</option><option value="baixa">Baixa</option></select></div>
+    <div class="col-md-3"><input class="form-control" name="note" placeholder="Observação"></div>
+    <div class="col-12 d-grid"><button class="btn btn-brand">Salvar retorno</button></div>
+  </form>
+</div></div>
+<div class="card shadow-sm border-0"><div class="card-body"><h6 class="mb-3">Histórico de retornos e tarefas</h6><div class="table-responsive"><table class="table table-sm align-middle"><thead class="table-light"><tr><th>Tarefa</th><th>Data</th><th>Prioridade</th><th>Status</th><th>Obs.</th><th></th></tr></thead><tbody>
+{% for task in tasks %}<tr><td><b>{{ task.title }}</b></td><td>{{ task.due_date or '—' }}</td><td>{{ task.priority }}</td><td>{% if task.status=='feito' %}<span class="badge text-bg-success">Feito</span>{% else %}<span class="badge text-bg-warning">Aberta</span>{% endif %}</td><td>{{ task.note or '' }}</td><td class="text-end"><form method="post" class="d-inline" action="{{ url_for('patients.task_toggle', pid=patient.id, tid=task.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-success">{{ 'Reabrir' if task.status=='feito' else 'Concluir' }}</button></form> <form method="post" class="d-inline" action="{{ url_for('patients.task_delete', pid=patient.id, tid=task.id) }}" onsubmit="return confirm('Remover tarefa?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Excluir</button></form></td></tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-3">Nenhuma tarefa.</td></tr>{% endfor %}
+</tbody></table></div></div></div>
+
+
+{% elif tab=='documentos' %}
+<div class="row g-3 documents-mobile-safe">
+  <div class="col-xl-5">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body pb-4 pb-md-3">
+        <h6 class="mb-1">Novo documento</h6>
+        <div class="text-muted small mb-3">Gere contrato, contrato de fidelidade, termo de consentimento ou autorização para o paciente assinar na tela.</div>
+        <form method="post" action="{{ url_for('patients.document_add', pid=patient.id) }}" class="vstack gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div>
+            <label class="form-label">Tipo</label>
+            <select class="form-select" name="doc_type">
+              <option value="contrato">Contrato de prestação de serviço</option>
+              <option value="fidelidade">Contrato de fidelidade / tratamento completo</option>
+              <option value="consentimento">Termo de consentimento</option>
+              <option value="imagem">Termo de uso de imagem</option>
+              <option value="personalizado">Documento personalizado</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Título</label>
+            <input class="form-control" name="title" placeholder="Ex.: Contrato tratamento ortodôntico">
+          </div>
+          <div>
+            <label class="form-label">Procedimento / tratamento</label>
+            <input class="form-control" name="procedure" placeholder="Ex.: Clareamento, ortodontia, avaliação...">
+          </div>
+          <div>
+            <label class="form-label">Valor / condição combinada</label>
+            <input class="form-control" name="amount" placeholder="Ex.: Valor total R$ 1.500,00, à vista ou 5x de R$ 300,00">
+          </div>
+
+          <div class="fidelity-options">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <i class="bi bi-shield-check"></i>
+              <b>Multa do contrato de fidelidade</b>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label class="form-label">Percentual da multa (%)</label>
+                <input class="form-control" name="penalty_percent" value="20" inputmode="decimal" placeholder="Ex.: 20">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Calcular multa sobre</label>
+                <select class="form-select" name="penalty_base" id="penalty_base">
+                  <option value="saldo restante">Saldo restante</option>
+                  <option value="valor total">Valor total do tratamento</option>
+                  <option value="valor fixo">Valor fixo</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Valor fixo, se usar</label>
+                <input class="form-control" name="fixed_penalty" placeholder="Ex.: R$ 500,00">
+              </div>
+            </div>
+            <div class="text-muted small mt-2">
+              Esses campos só entram no modelo <b>Contrato de fidelidade / tratamento completo</b>. Nos outros documentos, pode deixar como está.
+            </div>
+          </div>
+
+          <div>
+            <label class="form-label">Responsável</label>
+            <input class="form-control" name="responsible" value="{{ CLINIC_RESPONSIBLE }}" placeholder="Responsável técnico">
+          </div>
+          <div>
+            <label class="form-label">Texto personalizado opcional</label>
+            <textarea class="form-control" name="content" rows="5" placeholder="Se preencher, esse texto substitui o modelo automático."></textarea>
+          </div>
+          <button class="btn btn-brand"><i class="bi bi-file-earmark-plus me-1"></i>Criar documento</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-7">
+    <div class="card shadow-sm border-0">
+      <div class="card-body">
+        <h6 class="mb-3">Documentos do paciente</h6>
+        <div class="vstack gap-3">
+          {% for doc in documents %}
+          <div class="crm-mini">
+            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+              <div>
+                <div class="fw-bold">{{ doc.title }}</div>
+                <div class="text-muted small">{{ doc.doc_type }} · criado em {{ sql_to_br(doc.created_at) }}{% if doc.signed_at %} · assinado em {{ sql_to_br(doc.signed_at) }}{% endif %}</div>
+                {% if doc.status=='assinado' %}
+                  <span class="badge text-bg-success mt-2">Assinado</span>
+                {% else %}
+                  <span class="badge text-bg-warning mt-2">Aguardando assinatura</span>
+                {% endif %}
+              </div>
+              <div class="d-flex gap-2 flex-wrap">
+                <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ url_for('patients.document_print', pid=patient.id, doc_id=doc.id) }}"><i class="bi bi-printer me-1"></i>Imprimir/PDF</a>
+                <form method="post" action="{{ url_for('patients.document_delete', pid=patient.id, doc_id=doc.id) }}" onsubmit="return confirm('Remover este documento?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Excluir</button>
+                </form>
+              </div>
+            </div>
+
+            <details class="mt-3">
+              <summary class="fw-semibold">Ver texto do documento</summary>
+              <pre class="document-preview mt-2">{{ doc.content }}</pre>
+            </details>
+
+            {% if doc.status!='assinado' %}
+            <div class="document-sign-options mt-3">
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <a class="doc-option-card" target="_blank" href="{{ url_for('patients.document_print', pid=patient.id, doc_id=doc.id) }}">
+                    <div class="doc-option-icon"><i class="bi bi-printer"></i></div>
+                    <div>
+                      <b>Imprimir para assinar em mãos</b>
+                      <div class="text-muted small">Abre o modelo com linha de assinatura manual. Depois é só imprimir ou salvar em PDF.</div>
+                    </div>
+                  </a>
+                </div>
+                <div class="col-md-6">
+                  <button class="doc-option-card w-100 text-start" type="button" data-bs-toggle="collapse" data-bs-target="#digital-sign-{{ doc.id }}" aria-expanded="false">
+                    <div class="doc-option-icon"><i class="bi bi-pen"></i></div>
+                    <div>
+                      <b>Assinar digitalmente</b>
+                      <div class="text-muted small">Paciente assina na tela com dedo, caneta touch ou mouse.</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <div class="collapse mt-3" id="digital-sign-{{ doc.id }}">
+                <form method="post" action="{{ url_for('patients.document_sign', pid=patient.id, doc_id=doc.id) }}" class="signature-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <div class="row g-2 mb-2">
+                    <div class="col-md-6"><input class="form-control" name="signer_name" placeholder="Nome de quem assinou" value="{{ patient.name }}"></div>
+                    <div class="col-md-6"><input class="form-control" name="signer_document" placeholder="CPF/documento" value="{{ patient.cpf if patient.cpf is defined else '' }}"></div>
+                  </div>
+                  <div class="signature-pad-wrap">
+                    <canvas class="signature-pad" width="780" height="210"></canvas>
+                    <input type="hidden" name="signature_data" class="signature-data">
+                  </div>
+                  <div class="d-flex gap-2 mt-2 flex-wrap">
+                    <button type="button" class="btn btn-sm btn-outline-secondary clear-signature"><i class="bi bi-eraser me-1"></i>Limpar assinatura</button>
+                    <button class="btn btn-sm btn-brand"><i class="bi bi-check2-circle me-1"></i>Salvar assinatura na tela</button>
+                  </div>
+                  <div class="text-muted small mt-1">Essa assinatura fica salva no histórico do paciente e aparece no documento impresso.</div>
+                </form>
+              </div>
+            </div>
+            {% else %}
+              {% if doc.signature_data %}
+              <div class="signature-saved mt-3">
+                <div class="text-muted small mb-1">Assinatura na tela salva:</div>
+                <img src="{{ doc.signature_data }}" alt="Assinatura" style="max-width:340px;width:100%;border:1px solid var(--line);border-radius:14px;background:#fff;">
+              </div>
+              {% endif %}
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="text-muted py-4">Nenhum contrato ou termo criado para este paciente.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .document-preview{white-space:pre-wrap;background:#fffdf9;border:1px solid var(--line);border-radius:14px;padding:14px;font-family:inherit;font-size:.92rem;color:var(--ink)}
+  .signature-pad-wrap{background:linear-gradient(135deg,#fff 0%,#fff8f3 100%);border:1px dashed var(--accent);border-radius:16px;padding:10px}
+  .signature-pad{width:100%;height:210px;background:#fff;border-radius:12px;touch-action:none;display:block}
+  .doc-option-card{display:flex;align-items:flex-start;gap:12px;height:100%;padding:14px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(135deg,#fff 0%,#fffaf6 100%);color:var(--coffee);box-shadow:var(--shadow-xs);transition:all .22s ease;text-decoration:none}
+  .doc-option-card:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 14px 26px rgba(74,48,39,.09);color:var(--coffee)}
+  button.doc-option-card{border:1px solid var(--line)}
+  .doc-option-icon{width:42px;height:42px;flex:0 0 42px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#f8efe6;color:var(--coffee);font-size:1.1rem}
+  .fidelity-options{padding:14px;border-radius:16px;border:1px solid #ead8c9;background:linear-gradient(135deg,#fff8f3 0%,#fff 100%);box-shadow:var(--shadow-xs)}
+  .fidelity-options i{color:var(--accent);font-size:1.1rem}
+</style>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".signature-form").forEach((form) => {
+      const canvas = form.querySelector(".signature-pad");
+      const input = form.querySelector(".signature-data");
+      const clearBtn = form.querySelector(".clear-signature");
+      const ctx = canvas.getContext("2d");
+      let drawing = false;
+      let hasInk = false;
+
+      function resizeCanvas(){
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
+        const rect = canvas.getBoundingClientRect();
+        const data = canvas.toDataURL();
+        canvas.width = rect.width * ratio;
+        canvas.height = rect.height * ratio;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#3f2a22";
+      }
+      resizeCanvas();
+      const collapse = form.closest(".collapse");
+      if(collapse){
+        collapse.addEventListener("shown.bs.collapse", () => resizeCanvas());
+      }
+
+      function pos(e){
+        const r = canvas.getBoundingClientRect();
+        const p = e.touches ? e.touches[0] : e;
+        return {x:p.clientX-r.left, y:p.clientY-r.top};
+      }
+      function start(e){ e.preventDefault(); drawing = true; hasInk = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); }
+      function move(e){ if(!drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); }
+      function end(){ drawing = false; input.value = canvas.toDataURL("image/png"); }
+
+      canvas.addEventListener("mousedown", start);
+      canvas.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", end);
+      canvas.addEventListener("touchstart", start, {passive:false});
+      canvas.addEventListener("touchmove", move, {passive:false});
+      canvas.addEventListener("touchend", end);
+
+      clearBtn.addEventListener("click", () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        input.value = "";
+        hasInk = false;
+      });
+
+      form.addEventListener("submit", (e) => {
+        if(!input.value && hasInk){ input.value = canvas.toDataURL("image/png"); }
+        if(!input.value){
+          e.preventDefault();
+          alert("Peça para o paciente assinar no quadro antes de salvar.");
+        }
+      });
+    });
+  });
+</script>
+
+
+{% elif tab=='timeline' %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h6 class="mb-1">Linha do tempo clínica</h6>
+        <div class="text-muted small mb-3">Somente atendimentos, procedimentos, manutenção de ortodontia e evoluções clínicas.</div>
+        <div class="timeline-mini timeline-large">
+          {% for ev in clinical_evolutions %}
+            <div class="timeline-item">
+              <div class="tl-icon">🦷</div>
+              <div>
+                <div class="fw-semibold">{{ ev.title }}</div>
+                <div class="text-muted small">{{ sql_to_br(ev.performed_at) }}{% if ev.provider %} · {{ ev.provider }}{% endif %}{% if ev.plan_item_name %} · {{ ev.plan_item_name }}{% endif %}</div>
+                {% if ev.note %}<div>{{ ev.note }}</div>{% endif %}
+                {% if ev.intercurrences %}<div class="small mt-1"><b>Intercorrências:</b> {{ ev.intercurrences }}</div>{% endif %}
+                <a class="btn btn-sm btn-outline-secondary mt-2" href="{{ url_for('patients.evolution_view', pid=patient.id, eid=ev.id) }}">Ver ficha completa</a>
+              </div>
+            </div>
+          {% else %}
+            <div class="text-muted">Nenhuma evolução clínica registrada ainda.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h6 class="mb-1">Linha do tempo geral</h6>
+        <div class="text-muted small mb-3">Aqui entram orçamento, financeiro, agenda, documentos, fotos e CRM.</div>
+        <div class="timeline-mini timeline-large">
+          {% for item in timeline %}
+            <div class="timeline-item"><div class="tl-icon">{{ item.icon }}</div><div><div class="fw-semibold">{{ item.title }}</div><div class="text-muted small">{{ sql_to_br(item.date) }}</div><div>{{ item.text }}</div></div></div>
+          {% else %}
+            <div class="text-muted">Nada registrado ainda.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

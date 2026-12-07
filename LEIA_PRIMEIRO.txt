@@ -1,0 +1,20 @@
+DRA. MARIANE CHICARELLI - SISTEMA ODONTOLOGICO
+
+Para colocar no GitHub e Coolify:
+
+1. Envie os arquivos desta pasta para a raiz de um novo repositorio.
+2. Escolha Dockerfile como forma de build no Coolify.
+3. Porta interna: 8000.
+4. Configure um volume persistente EXCLUSIVO em /data ANTES do primeiro uso.
+5. Configure o dominio com HTTPS e a variavel COOKIE_SECURE=1.
+6. Faca o Deploy. Ao abrir, crie o login e as duas senhas.
+
+NAO EXISTE SENHA PADRAO. O acesso e criado na primeira abertura.
+
+Leia README.md para o guia completo, os recursos e o backup semanal.
+A logo criada esta em identidade-visual/ e ja foi aplicada no sistema.
+
+Cobrar tudo cria valores A RECEBER. Para registrar recebimento, de baixa.
+WhatsApp abre a mensagem para voce enviar. Asaas e opcional e precisa de conta/chave.
+
+Atualize sempre mantendo o mesmo volume /data e faca backup antes.

@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% set title = "Anamnese - " ~ patient.name %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h4 class="mb-0">Anamnese</h4>
+    <div class="text-muted small">{{ patient.name }} · {{ sql_to_br(rec.created_at) }}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{{ url_for('patients.view_patient', pid=patient.id, tab='anamnese') }}">Voltar</a>
+    <a class="btn btn-outline-secondary" target="_blank" href="{{ url_for('patients.anamnesis_print', pid=patient.id, aid=rec.id) }}">Imprimir</a>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="text-muted small">Queixa principal</div>
+        <div><b>{{ rec.queixa or "—" }}</b></div>
+      </div>
+      <div class="col-md-6">
+        <div class="text-muted small">Profissional / Responsável</div>
+        <div><b>{{ rec.responsavel or "—" }}</b></div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="text-muted small">Alergias</div>
+        <div style="white-space:pre-wrap">{{ rec.alergias or "—" }}</div>
+      </div>
+      <div class="col-md-4">
+        <div class="text-muted small">Alergia à picada de abelha ou outro inseto?</div>
+        <div><b>{{ rec.bee_sting_allergy or "—" }}</b></div>
+      </div>
+      <div class="col-md-4">
+        <div class="text-muted small">Já fez preenchimento ou Botox?</div>
+        <div><b>{{ rec.facial_filler or "—" }}</b></div>
+      </div>
+      <div class="col-md-4">
+        <div class="text-muted small">Medicamentos em uso</div>
+        <div style="white-space:pre-wrap">{{ rec.medicamentos or "—" }}</div>
+      </div>
+      <div class="col-md-8">
+        <div class="text-muted small">Doenças / Condições</div>
+        <div style="white-space:pre-wrap">{{ rec.doencas or "—" }}</div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="text-muted small">Histórico médico (resumo)</div>
+        <div style="white-space:pre-wrap">{{ rec.historico_medico or "—" }}</div>
+      </div>
+      <div class="col-md-6">
+        <div class="text-muted small">Cirurgias / Procedimentos prévios</div>
+        <div style="white-space:pre-wrap">{{ rec.cirurgias or "—" }}</div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="text-muted small">Reação a anestesia / medicamentos</div>
+        <div style="white-space:pre-wrap">{{ rec.anestesia_reacao or "—" }}</div>
+      </div>
+      <div class="col-md-6">
+        <div class="text-muted small">Sangramento / anticoagulantes</div>
+        <div style="white-space:pre-wrap">{{ rec.sangramento or "—" }}</div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="text-muted small">Gestante</div>
+        <div><b>{{ rec.gestante or "—" }}</b></div>
+      </div>
+      <div class="col-md-4">
+        <div class="text-muted small">Fumante</div>
+        <div><b>{{ rec.fumante or "—" }}</b></div>
+      </div>
+      <div class="col-md-4">
+        <div class="text-muted small">Álcool</div>
+        <div><b>{{ rec.alcool or "—" }}</b></div>
+      </div>
+
+      <div class="col-12">
+        <div class="text-muted small mb-1">Condições marcadas</div>
+        <div class="d-flex flex-wrap gap-2">
+          {% if rec.hipertensao %}<span class="badge text-bg-secondary">Hipertensão</span>{% endif %}
+          {% if rec.diabetes %}<span class="badge text-bg-secondary">Diabetes</span>{% endif %}
+          {% if rec.cardiaco %}<span class="badge text-bg-secondary">Cardíaco</span>{% endif %}
+          {% if rec.hepatite %}<span class="badge text-bg-secondary">Hepatite</span>{% endif %}
+          {% if rec.hiv %}<span class="badge text-bg-secondary">HIV</span>{% endif %}
+          {% if not (rec.hipertensao or rec.diabetes or rec.cardiaco or rec.hepatite or rec.hiv) %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="text-muted small">Observações</div>
+        <div style="white-space:pre-wrap">{{ rec.observacoes or "—" }}</div>
+      </div>
+      <div class="col-12">
+        <hr>
+        <h6 class="mb-2">Assinatura da anamnese</h6>
+        {% if rec.signature_data %}
+          <div class="signature-saved">
+            <div class="text-muted small mb-1">
+              Assinado por: <b>{{ rec.signer_name or patient.name }}</b>
+              {% if rec.signer_document %} · Documento: {{ rec.signer_document }}{% endif %}
+              {% if rec.signed_at %} · {{ sql_to_br(rec.signed_at) }}{% endif %}
+            </div>
+            {% if rec.signature_source_title %}
+              <div class="text-muted small mb-2">Origem da assinatura: {{ rec.signature_source_title }}</div>
+            {% endif %}
+            <img src="{{ rec.signature_data }}" alt="Assinatura" style="max-width:360px;width:100%;border:1px solid var(--line);border-radius:14px;background:#fff;">
+          </div>
+        {% else %}
+          <div class="alert alert-warning">
+            Esta anamnese ainda está sem assinatura.
+          </div>
+          <form method="post" action="{{ url_for('patients.anamnesis_sign', pid=patient.id, aid=rec.id) }}" class="anamnesis-sign-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="vstack gap-2">
+              {% if signed_documents and signed_documents|length %}
+                <label class="form-check signature-choice">
+                  <input class="form-check-input signature-mode" type="radio" name="signature_mode" value="reuse" checked>
+                  <span class="form-check-label"><b>Usar assinatura existente</b></span>
+                </label>
+                <select class="form-select signature-reuse-select" name="signature_source_doc_id">
+                  {% for doc in signed_documents %}
+                    <option value="{{ doc.id }}">{{ doc.title }} · {{ sql_to_br(doc.signed_at) }}{% if doc.signer_name %} · {{ doc.signer_name }}{% endif %}</option>
+                  {% endfor %}
+                </select>
+              {% endif %}
+              <label class="form-check signature-choice">
+                <input class="form-check-input signature-mode" type="radio" name="signature_mode" value="sign_now" {% if not signed_documents or not signed_documents|length %}checked{% endif %}>
+                <span class="form-check-label"><b>Assinar agora na tela</b></span>
+              </label>
+              <div class="anamnesis-sign-now" {% if signed_documents and signed_documents|length %}style="display:none"{% endif %}>
+                <div class="row g-2 mb-2">
+                  <div class="col-md-6"><input class="form-control" name="signer_name" placeholder="Nome de quem assinou" value="{{ patient.name }}"></div>
+                  <div class="col-md-6"><input class="form-control" name="signer_document" placeholder="CPF/documento" value="{{ patient.cpf if patient.cpf is defined else '' }}"></div>
+                </div>
+                <div class="signature-pad-wrap">
+                  <canvas class="signature-pad" width="780" height="210"></canvas>
+                  <input type="hidden" name="signature_data" class="signature-data">
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary clear-signature mt-2">Limpar assinatura</button>
+              </div>
+              <div class="d-grid mt-2"><button class="btn btn-brand">Incluir assinatura na anamnese</button></div>
+            </div>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block head_extra %}
+<style>
+  .signature-choice{padding:9px 10px;border-radius:12px;background:#fff;border:1px solid var(--line);margin:0}
+  .signature-pad-wrap{background:linear-gradient(135deg,#fff 0%,#fff8f3 100%);border:1px dashed var(--accent);border-radius:16px;padding:10px}
+  .signature-pad{width:100%;height:210px;background:#fff;border-radius:12px;touch-action:none;display:block}
+</style>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".anamnesis-sign-form").forEach((form) => {
+    const box = form.querySelector(".anamnesis-sign-now");
+    const modes = form.querySelectorAll(".signature-mode");
+    const canvas = form.querySelector(".signature-pad");
+    const input = form.querySelector(".signature-data");
+    const clearBtn = form.querySelector(".clear-signature");
+    if(!canvas) return;
+    let ctx = canvas.getContext("2d"), drawing=false, hasInk=false;
+    function selected(){ const c=form.querySelector(".signature-mode:checked"); return c?c.value:"none"; }
+    function toggle(){ if(box){ box.style.display = selected()==="sign_now" ? "block" : "none"; if(selected()==="sign_now") setTimeout(resize,50); } }
+    function resize(){ const ratio=Math.max(window.devicePixelRatio||1,1); const rect=canvas.getBoundingClientRect(); if(!rect.width) return; canvas.width=rect.width*ratio; canvas.height=rect.height*ratio; ctx.setTransform(ratio,0,0,ratio,0,0); ctx.lineWidth=2.4; ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle="#3f2a22"; }
+    function pos(e){ const r=canvas.getBoundingClientRect(); const p=e.touches?e.touches[0]:e; return {x:p.clientX-r.left,y:p.clientY-r.top};}
+    function start(e){ if(selected()!=="sign_now") return; e.preventDefault(); drawing=true; hasInk=true; const p=pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y);}
+    function move(e){ if(!drawing) return; e.preventDefault(); const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke();}
+    function end(){ if(!drawing) return; drawing=false; input.value=canvas.toDataURL("image/png");}
+    modes.forEach(m=>m.addEventListener("change", toggle));
+    toggle(); resize(); window.addEventListener("resize", resize);
+    canvas.addEventListener("mousedown", start); canvas.addEventListener("mousemove", move); window.addEventListener("mouseup", end);
+    canvas.addEventListener("touchstart", start, {passive:false}); canvas.addEventListener("touchmove", move, {passive:false}); canvas.addEventListener("touchend", end);
+    if(clearBtn){ clearBtn.addEventListener("click", () => { ctx.clearRect(0,0,canvas.width,canvas.height); input.value=""; hasInk=false; }); }
+    form.addEventListener("submit", (e) => { if(selected()==="sign_now"){ if(!input.value && hasInk) input.value=canvas.toDataURL("image/png"); if(!input.value){ e.preventDefault(); alert("Assine no quadro ou escolha uma assinatura existente."); } } });
+  });
+});
+</script>
+{% endblock %}

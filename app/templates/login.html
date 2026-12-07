@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% set title = "Login | Mariane Chicarelli Odontologia" %}
+{% block content %}
+<div class="auth-shell">
+  <div class="login-frame">
+    <section class="login-showcase">
+      <img src="{{ url_for('static', filename='logo.png') }}" class="showcase-logo" alt="Dra. Mariane Chicarelli • Odontologia">
+      <h1>Uma experiência mais leve para a rotina da clínica.</h1>
+      <p class="mt-3 mb-0">Agenda, prontuário e gestão, com a tranquilidade de ter cada detalhe no lugar.</p>
+      <div class="login-perks">
+        <div class="login-perk"><span>✓</span><span>Painel completo do paciente</span></div>
+        <div class="login-perk"><span>✓</span><span>Financeiro com acesso protegido</span></div>
+        <div class="login-perk"><span>✓</span><span>Agenda, retornos e mensagens WhatsApp</span></div>
+      </div>
+    </section>
+    <section class="login-panel-card login-panel">
+      <div class="login-panel-inner">
+        <div class="text-center mb-4 d-lg-none">
+          <img src="{{ url_for('static', filename='logo.png') }}" class="logo-lg" alt="logo">
+        </div>
+        <div class="page-kicker mb-2">Painel privado</div>
+        <h2 class="mb-1">Entrar</h2>
+        <div class="text-muted mb-4">Acesso exclusivo da equipe da clínica.</div>
+        <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label">Usuário</label>
+            <input class="form-control" name="username" autocomplete="username" placeholder="Seu usuário" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Senha</label>
+            <input class="form-control" name="password" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>
+          </div>
+          <button class="btn btn-brand w-100" type="submit">Acessar sistema</button>
+        </form>
+        <div class="small text-muted mt-4 text-center">
+          Use o usuário e senha definidos no primeiro acesso.
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

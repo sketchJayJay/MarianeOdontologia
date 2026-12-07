@@ -1,0 +1,69 @@
+{% set title = title or 'Painel da clínica' %}
+{% set ep = request.endpoint or '' %}
+{% macro navitem(endpoint, icon, label, active=false) -%}
+<a class="mc-nav-link {{ 'is-active' if active else '' }}" href="{{ url_for(endpoint) }}" {% if active %}aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span>{% if active %}<span class="mc-active-dot"></span>{% endif %}</a>
+{%- endmacro %}
+<!doctype html><html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ title }} · Mariane Chicarelli</title>
+<meta name="theme-color" content="#123e3c"><meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mariane">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+{% block head_extra %}{% endblock %}
+<link rel="stylesheet" href="{{ url_for('static', filename='mariane.css') }}">
+</head><body class="{{ 'mc-app' if g.user else 'mc-auth' }}">
+<a class="mc-skip" href="#main-content">Ir para o conteúdo</a>
+{% if g.user %}
+<button class="mc-overlay" id="menuOverlay" aria-label="Fechar menu" hidden></button>
+<aside class="mc-sidebar" id="sidebar" aria-label="Menu principal">
+<a class="mc-brand" href="{{ url_for('dashboard.index') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt="Mariane Chicarelli Odontologia"><span class="mc-brand-caption">GESTÃO DO CONSULTÓRIO</span></a>
+<nav class="mc-nav"><div class="mc-nav-caption">ATENDIMENTO</div>
+{{ navitem('dashboard.index','grid-1x2','Visão geral',ep.startswith('dashboard.')) }}
+{{ navitem('agenda.calendar_view','calendar4-week','Agenda',ep.startswith('agenda.')) }}
+{{ navitem('patients.list_patients','people','Pacientes',ep.startswith('patients.')) }}
+{{ navitem('crm.index','arrow-repeat','Retornos e contatos',ep.startswith('crm.')) }}
+{{ navitem('birthdays.list_birthdays','gift','Aniversários',ep.startswith('birthdays.')) }}
+{% if can_finance %}<div class="mc-nav-caption mt-4">GESTÃO FINANCEIRA <i class="bi bi-{{ 'unlock' if finance_unlocked else 'lock' }}"></i></div>
+{{ navitem('finance.transactions','wallet2','Financeiro',ep.startswith('finance.transaction') or ep=='finance.unlock') }}
+{{ navitem('finance.caixa','cash-stack','Caixa',ep.startswith('finance.caixa')) }}
+{{ navitem('finance.repasses','pie-chart','Repasses',ep.startswith('finance.repasse')) }}
+{{ navitem('finance.providers_list','person-badge','Profissionais',ep.startswith('finance.provider')) }}
+{{ navitem('finance.reports','bar-chart-line','Relatórios',ep=='finance.reports') }}
+{% endif %}
+<div class="mc-nav-caption mt-4">PREFERÊNCIAS</div>
+{{ navitem('auth.settings','sliders2','Configurações',ep.startswith('auth.settings')) }}
+</nav>
+<div class="mc-sidebar-bottom"><div class="mc-user"><span class="mc-user-avatar">{{ g.user['username'][:1]|upper }}</span><div><b>{{ g.user['username'] }}</b><small>{{ role_names.get(current_role, current_role) }}</small></div><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="mc-icon-button" title="Sair do sistema" aria-label="Sair do sistema"><i class="bi bi-box-arrow-right"></i></button></form></div><span class="mc-powered">Desenvolvido por <b>Veltrix</b></span></div>
+</aside>
+<div class="mc-workspace">
+<header class="mc-topbar">
+<button class="mc-icon-button mc-menu-button" id="menuToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar"><i class="bi bi-list"></i></button>
+<div class="mc-breadcrumb"><span>CONSULTÓRIO</span><b>{{ title }}</b></div>
+<form class="mc-global-search" action="{{ url_for('patients.list_patients') }}" role="search"><i class="bi bi-search"></i><label class="visually-hidden" for="globalSearch">Buscar paciente</label><input id="globalSearch" name="q" placeholder="Buscar paciente…" autocomplete="off"><kbd>/</kbd></form>
+<a class="mc-top-new btn btn-brand" href="{{ url_for('agenda.calendar_view', new=1) }}"><i class="bi bi-plus-lg me-1"></i> Agendamento</a>
+</header>
+<div id="connectionStatus" class="mc-connection" role="status" hidden>Sem conexão. Confira sua internet antes de salvar.</div>
+<main id="main-content" class="mc-content">
+{% else %}<main id="main-content" class="mc-auth-main">{% endif %}
+{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button></div>{% endfor %}{% endwith %}
+{% block content %}{% endblock %}
+</main>
+{% if g.user %}
+<footer class="mc-footer"><span>Mariane Chicarelli <span class="mx-1">·</span> Odontologia</span><span>Feito para cuidar de cada detalhe.</span></footer>
+</div>
+<nav class="mc-mobile-dock" aria-label="Acesso rápido">
+<a class="{{ 'is-active' if ep.startswith('dashboard.') else '' }}" href="{{ url_for('dashboard.index') }}"><i class="bi bi-grid-1x2"></i><span>Início</span></a>
+<a class="{{ 'is-active' if ep.startswith('agenda.') else '' }}" href="{{ url_for('agenda.calendar_view') }}"><i class="bi bi-calendar4-week"></i><span>Agenda</span></a>
+<a class="{{ 'is-active' if ep.startswith('patients.') else '' }}" href="{{ url_for('patients.list_patients') }}"><i class="bi bi-people"></i><span>Pacientes</span></a>
+<a class="{{ 'is-active' if ep.startswith('crm.') else '' }}" href="{{ url_for('crm.index') }}"><i class="bi bi-arrow-repeat"></i><span>Retornos</span></a>
+<button id="dockMenuToggle" aria-label="Abrir mais opções"><i class="bi bi-three-dots"></i><span>Mais</span></button>
+</nav>
+{% endif %}
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body></html>

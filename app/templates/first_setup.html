@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set title = "Primeiro acesso | Mariane Chicarelli Odontologia" %}
+{% block content %}
+<div class="auth-shell">
+  <div class="login-frame first-setup-frame">
+    <section class="login-showcase">
+      <img src="{{ url_for('static', filename='logo.png') }}" class="showcase-logo" alt="Dra. Mariane Chicarelli • Odontologia">
+      <div class="page-kicker mb-3">Primeiro acesso</div>
+      <h1>Escolha o acesso da clínica.</h1>
+      <p class="mt-3 mb-0">
+        Defina o usuário principal, a senha de entrada e a senha separada do financeiro.
+        Seu consultório já começa com um acesso pessoal para a equipe.
+      </p>
+      <div class="login-perks">
+        <div class="login-perk"><span>✓</span><span>Login personalizado</span></div>
+        <div class="login-perk"><span>✓</span><span>Senha do financeiro separada</span></div>
+        <div class="login-perk"><span>✓</span><span>Acesso pessoal para sua equipe</span></div>
+      </div>
+    </section>
+
+    <section class="login-panel-card login-panel">
+      <div class="login-panel-inner">
+        <div class="text-center mb-4 d-lg-none">
+          <img src="{{ url_for('static', filename='logo.png') }}" class="logo-lg" alt="logo">
+        </div>
+        <div class="page-kicker mb-2">Configuração inicial</div>
+        <h2 class="mb-1">Criar acesso</h2>
+        <div class="text-muted mb-4">Preencha os dados que a clínica vai usar para entrar no sistema.</div>
+
+        <form method="post" autocomplete="off"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label">Usuário de entrada</label>
+            <input class="form-control" name="username" value="{{ username or '' }}" autocomplete="username" placeholder="Ex.: mariane" required autofocus>
+            <div class="form-text">Esse será o login para entrar no sistema.</div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Senha de entrada</label>
+              <input class="form-control" name="password" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" minlength="8" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Confirmar senha</label>
+              <input class="form-control" name="password2" type="password" autocomplete="new-password" placeholder="Repita a senha" required>
+            </div>
+          </div>
+
+          <hr class="my-4">
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Senha do financeiro</label>
+              <input class="form-control" name="finance_password" type="password" minlength="6" placeholder="Senha para financeiro" required>
+              <div class="form-text">Usada para abrir Financeiro, Caixa e Repasses.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Confirmar senha do financeiro</label>
+              <input class="form-control" name="finance_password2" type="password" placeholder="Repita a senha" required>
+            </div>
+          </div>
+
+          <button class="btn btn-brand w-100 mt-4" type="submit">Salvar e acessar sistema</button>
+        </form>
+
+        <div class="small text-muted mt-4 text-center">
+          Essa etapa aparece só na primeira abertura. Depois o sistema entra direto na tela de login normal.
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

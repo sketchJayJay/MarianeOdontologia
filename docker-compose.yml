@@ -1,0 +1,17 @@
+services:
+  mariane-clinica:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      TZ: America/Sao_Paulo
+      PORT: "8000"
+      DB_PATH: /data/mariane_chicarelli.sqlite3
+      UPLOAD_FOLDER: /data/uploads
+      SECRET_KEY: ${SECRET_KEY:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    volumes:
+      - mariane-clinica-data:/data
+volumes:
+  mariane-clinica-data:

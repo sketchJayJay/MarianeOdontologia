@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% set title='Confira esta operação' %}
+{% block content %}<section class="mc-error card"><div class="card-body p-5 text-center">
+<span class="mc-empty-icon"><i class="bi bi-info-circle"></i></span><div class="eyebrow justify-content-center mt-4">{{ code }}</div>
+<h1 class="page-title mt-3">Vamos conferir?</h1><p class="text-muted mt-3">{{ message }}</p>
+<a class="btn btn-brand mt-3" href="{{ url_for('dashboard.index') }}">Voltar ao início</a></div></section>{% endblock %}
